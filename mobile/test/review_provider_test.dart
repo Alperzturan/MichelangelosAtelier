@@ -5,51 +5,52 @@ import 'package:mobile/providers/review_provider.dart';
 import 'package:mobile/services/api_service.dart';
 
 class FakeReviewApiService extends ApiService {
-  bool shouldFailFetch = false;
+  bool shouldFailDetail = false;
+  bool shouldFailReviews = false;
   bool shouldFailSubmit = false;
-  String errorMessage = 'Hatalı işlem';
 
   final ArtworkModel mockArtwork = ArtworkModel(
     id: 1,
-    title: 'Davud',
-    artist: 'Michelangelo',
+    title: 'Davud (David)',
+    artist: 'Michelangelo Buonarroti',
     year: 1504,
     imageUrl: 'https://example.com/david.jpg',
-    description: 'Mermer heykel',
-    categoryId: 1,
+    description: 'Rönesans mermer başyapıtı.',
+    categoryId: 2,
   );
 
   final List<ReviewModel> mockReviews = [
     ReviewModel(
-      id: 101,
-      userId: 1,
-      artworkId: 1,
-      rating: 5,
-      comment: 'Muazzam bir başyapıt!',
-      createdAt: DateTime.now(),
-      userName: 'Orhan Yağız',
-    ),
-    ReviewModel(
-      id: 102,
+      id: 1,
       userId: 2,
       artworkId: 1,
+      rating: 5,
+      comment: 'Olağanüstü anatomi ve işçilik.',
+      createdAt: DateTime(2026, 11, 20),
+      userName: 'Orhan Yağız Türedi',
+    ),
+    ReviewModel(
+      id: 2,
+      userId: 1,
+      artworkId: 1,
       rating: 3,
-      comment: 'Detaylar güzel ama ışıklandırma zayıftı.',
-      createdAt: DateTime.now(),
-      userName: 'Ali Sanatsever',
+      comment: 'Çok etkileyici bir eser.',
+      createdAt: DateTime(2026, 11, 19),
+      userName: 'Michelangelo Buonarroti',
     ),
   ];
 
   @override
   Future<ArtworkModel> fetchArtworkById(int artworkId) async {
-    if (shouldFailFetch) throw Exception('Eser bulunamadı');
+    if (shouldFailDetail) throw Exception('Eser bulunamadı.');
     return mockArtwork;
   }
 
   @override
   Future<List<ReviewModel>> fetchReviews({int? artworkId}) async {
-    if (shouldFailFetch) throw Exception(errorMessage);
-    return List<ReviewModel>.from(mockReviews);
+    if (shouldFailReviews) throw Exception('İncelemeler alınamadı.');
+    if (artworkId == null) return mockReviews;
+    return mockReviews.where((r) => r.artworkId == artworkId).toList();
   }
 
   @override
@@ -58,21 +59,21 @@ class FakeReviewApiService extends ApiService {
     required int rating,
     required String comment,
   }) async {
-    if (shouldFailSubmit) throw Exception(errorMessage);
+    if (shouldFailSubmit) throw Exception('Oturum süreniz dolmuş.');
     return ReviewModel(
-      id: 103,
-      userId: 1,
+      id: 99,
+      userId: 2,
       artworkId: artworkId,
       rating: rating,
       comment: comment,
-      createdAt: DateTime.now(),
-      userName: 'Yeni Kullanıcı',
+      createdAt: DateTime(2026, 11, 28),
+      userName: 'Orhan Yağız Türedi',
     );
   }
 }
 
 void main() {
-  group('ReviewProvider Tests (5. Hafta Görevi - No: 23291238)', () {
+  group('ReviewProvider Tests (5. Hafta)', () {
     late FakeReviewApiService fakeApi;
     late ReviewProvider reviewProvider;
 
@@ -81,71 +82,63 @@ void main() {
       reviewProvider = ReviewProvider(apiService: fakeApi);
     });
 
-    test('1. Başlangıçta inceleme listesi boş, ortalama puan 0.0 ve isLoading == false olmalıdır', () {
+    test('Başlangıçta inceleme listesi boş ve ortalama puan 0.0 olmalıdır', () {
       expect(reviewProvider.reviews, isEmpty);
-      expect(reviewProvider.artworkDetail, isNull);
       expect(reviewProvider.averageRating, equals(0.0));
       expect(reviewProvider.isLoading, isFalse);
       expect(reviewProvider.isSubmitting, isFalse);
-      expect(reviewProvider.errorMessage, isNull);
+      expect(reviewProvider.hasError, isFalse);
+    });
+
+    test('loadArtworkAndReviews eser detayını ve incelemeleri yüklemelidir', () async {
+      await reviewProvider.loadArtworkAndReviews(1);
+
+      expect(reviewProvider.isLoading, isFalse);
+      expect(reviewProvider.artworkDetail?.title, equals('Davud (David)'));
+      expect(reviewProvider.reviews.length, equals(2));
+      expect(reviewProvider.averageRating, equals(4.0));
+      expect(reviewProvider.hasError, isFalse);
+    });
+
+    test('submitReview başarılı olduğunda yeni incelemeyi başa eklemelidir', () async {
+      await reviewProvider.loadArtworkAndReviews(1);
+
+      final result = await reviewProvider.submitReview(
+        artworkId: 1,
+        rating: 5,
+        comment: 'Kesinlikle başyapıt!',
+      );
+
+      expect(result, isTrue);
+      expect(reviewProvider.isSubmitting, isFalse);
+      expect(reviewProvider.reviews.length, equals(3));
+      expect(reviewProvider.reviews.first.comment, equals('Kesinlikle başyapıt!'));
       expect(reviewProvider.submitError, isNull);
     });
 
-    test('2. loadArtworkAndReviews eser detayını ve o esere ait incelemeleri yüklemelidir', () async {
+    test('İnceleme yükleme hatasında errorMessage atanmalıdır', () async {
+      fakeApi.shouldFailReviews = true;
       await reviewProvider.loadArtworkAndReviews(1);
 
       expect(reviewProvider.isLoading, isFalse);
-      expect(reviewProvider.artworkDetail, isNotNull);
-      expect(reviewProvider.artworkDetail?.title, equals('Davud'));
-      expect(reviewProvider.reviews.length, equals(2));
-      expect(reviewProvider.errorMessage, isNull);
+      expect(reviewProvider.hasError, isTrue);
+      expect(reviewProvider.errorMessage, isNotNull);
     });
 
-    test('3. averageRating incelemelerin puan ortalamasını doğru hesaplamalıdır', () async {
+    test('submitReview hata aldığında false dönmeli ve submitError atanmalıdır', () async {
+      fakeApi.shouldFailSubmit = true;
       await reviewProvider.loadArtworkAndReviews(1);
 
-      // (5 + 3) / 2 = 4.0
-      expect(reviewProvider.averageRating, equals(4.0));
-      expect(reviewProvider.reviewCount, equals(2));
-    });
-
-    test('4. submitReview başarılı olduğunda yeni incelemeyi listenin başına eklemeli ve true döndürmelidir', () async {
-      await reviewProvider.loadArtworkAndReviews(1);
-
-      final success = await reviewProvider.submitReview(
+      final result = await reviewProvider.submitReview(
         artworkId: 1,
         rating: 4,
-        comment: 'Harika bir eser.',
+        comment: 'Güzel eser.',
       );
 
-      expect(success, isTrue);
+      expect(result, isFalse);
       expect(reviewProvider.isSubmitting, isFalse);
-      expect(reviewProvider.reviews.length, equals(3));
-      expect(reviewProvider.reviews.first.id, equals(103));
-      expect(reviewProvider.reviews.first.rating, equals(4));
-      // (4 + 5 + 3) / 3 = 4.0
-      expect(reviewProvider.averageRating, equals(4.0));
-    });
-
-    test('5. Hata durumunda errorMessage / submitError atanmalı ve submitReview false döndürmelidir', () async {
-      fakeApi.shouldFailFetch = true;
-      fakeApi.errorMessage = 'Sunucuya ulaşılamadı';
-      await reviewProvider.loadArtworkAndReviews(1);
-
-      expect(reviewProvider.isLoading, isFalse);
-      expect(reviewProvider.errorMessage, isNotNull);
-
-      fakeApi.shouldFailSubmit = true;
-      fakeApi.errorMessage = 'Yetkisiz erişim';
-      final submitSuccess = await reviewProvider.submitReview(
-        artworkId: 1,
-        rating: 5,
-        comment: 'Yorum',
-      );
-
-      expect(submitSuccess, isFalse);
-      expect(reviewProvider.isSubmitting, isFalse);
-      expect(reviewProvider.submitError, contains('Yetkisiz erişim'));
+      expect(reviewProvider.submitError, contains('Oturum'));
+      expect(reviewProvider.reviews.length, equals(2));
     });
   });
 }

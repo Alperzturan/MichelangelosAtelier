@@ -23,7 +23,6 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
 
   int _selectedRating = 0;
   String? _ratingError;
-
   bool _initialized = false;
 
   @override
@@ -35,10 +34,11 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
       final artwork = widget.initialArtwork ?? routeArtwork;
       if (artwork != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          try {
-            Provider.of<ReviewProvider>(context, listen: false)
-                .loadArtworkAndReviews(artwork.id, fallbackArtwork: artwork);
-          } catch (_) {}
+          if (!mounted) return;
+          _safeReadReviews(context, listen: false)?.loadArtworkAndReviews(
+            artwork.id,
+            fallbackArtwork: artwork,
+          );
         });
       }
     }
@@ -58,9 +58,9 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
     }
   }
 
-  ReviewProvider? _safeReadReview(BuildContext context) {
+  ReviewProvider? _safeReadReviews(BuildContext context, {bool listen = true}) {
     try {
-      return Provider.of<ReviewProvider>(context);
+      return Provider.of<ReviewProvider>(context, listen: listen);
     } catch (_) {
       return null;
     }
@@ -68,7 +68,6 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
 
   Future<void> _handleSubmitReview(
     ArtworkModel artwork,
-    AuthProvider? authProvider,
     ReviewProvider? reviewProvider,
   ) async {
     final isFormValid = _reviewFormKey.currentState?.validate() ?? false;
@@ -79,9 +78,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
       return;
     }
 
-    if (!isFormValid) return;
-
-    if (reviewProvider == null) return;
+    if (!isFormValid || reviewProvider == null) return;
 
     final success = await reviewProvider.submitReview(
       artworkId: artwork.id,
@@ -97,7 +94,6 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
         _ratingError = null;
         _commentController.clear();
       });
-
       FocusScope.of(context).unfocus();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -108,8 +104,10 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(reviewProvider.submitError ?? 'Değerlendirme gönderilemedi.'),
-          backgroundColor: Colors.redAccent,
+          content: Text(
+            reviewProvider.submitError ?? 'Değerlendirme gönderilemedi.',
+          ),
+          backgroundColor: Colors.red[700],
         ),
       );
     }
@@ -169,9 +167,9 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final routeArtwork = ModalRoute.of(context)?.settings.arguments as ArtworkModel?;
-    final artwork = widget.initialArtwork ?? routeArtwork;
+    final initialArtwork = widget.initialArtwork ?? routeArtwork;
 
-    if (artwork == null) {
+    if (initialArtwork == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Eser Detayı')),
         body: const Center(
@@ -180,19 +178,31 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
       );
     }
 
+    final reviewProvider = _safeReadReviews(context);
+    final isSameArtwork = reviewProvider?.currentArtworkId == initialArtwork.id;
+    final artwork = (isSameArtwork && reviewProvider?.artworkDetail != null)
+        ? reviewProvider!.artworkDetail!
+        : initialArtwork;
+    final reviews = isSameArtwork ? reviewProvider!.reviews : const <ReviewModel>[];
+    final averageRating = isSameArtwork ? reviewProvider!.averageRating : 0.0;
+    final isLoadingReviews = isSameArtwork && (reviewProvider?.isLoading ?? false);
+    final reviewsError = isSameArtwork ? reviewProvider?.errorMessage : null;
+    final isSubmitting = reviewProvider?.isSubmitting ?? false;
+
     final categoryName = _resolveCategoryName(context, artwork.categoryId);
     final authProvider = _safeReadAuth(context);
-    final reviewProvider = _safeReadReview(context);
-    final currentArtwork = reviewProvider?.artworkDetail ?? artwork;
-    final reviews = reviewProvider?.reviews ?? const <ReviewModel>[];
-    final averageRating = reviewProvider?.averageRating ?? 0.0;
-    final isReviewLoading = reviewProvider?.isLoading ?? false;
-    final reviewError = reviewProvider?.errorMessage;
-    final isSubmitting = reviewProvider?.isSubmitting ?? false;
     final isLoggedIn = authProvider?.isLoggedIn ?? false;
 
     return Scaffold(
-      body: CustomScrollView(
+      body: RefreshIndicator(
+        color: const Color(0xFF5D4037),
+        onRefresh: () async {
+          await reviewProvider?.loadArtworkAndReviews(
+            artwork.id,
+            fallbackArtwork: artwork,
+          );
+        },
+        child: CustomScrollView(
         slivers: [
           // 5. Hafta - Görev 1: Hero Animasyonlu Büyük Görsel & Daralabilir Üst Başlık
           SliverAppBar(
@@ -202,7 +212,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
             backgroundColor: const Color(0xFF5D4037),
             foregroundColor: Colors.white,
             title: Text(
-              currentArtwork.title,
+              artwork.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -218,15 +228,15 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
 
                 return GestureDetector(
                   onTap: expandRatio > 0.25
-                      ? () => _openFullScreenImage(context, currentArtwork)
+                      ? () => _openFullScreenImage(context, artwork)
                       : null,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       Hero(
-                        tag: 'artwork-image-${currentArtwork.id}',
+                        tag: 'artwork-image-${artwork.id}',
                         child: CachedNetworkImage(
-                          imageUrl: currentArtwork.imageUrl,
+                          imageUrl: artwork.imageUrl,
                           fit: BoxFit.cover,
                           alignment: Alignment.center,
                           placeholder: (context, url) => Container(
@@ -340,7 +350,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                             const Icon(Icons.history_edu, size: 15, color: Color(0xFF3E2723)),
                             const SizedBox(width: 5),
                             Text(
-                              '${currentArtwork.year}',
+                              '${artwork.year}',
                               style: const TextStyle(
                                 color: Color(0xFF3E2723),
                                 fontSize: 12,
@@ -354,7 +364,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    currentArtwork.title,
+                    artwork.title,
                     style: const TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.bold,
@@ -369,7 +379,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          currentArtwork.artist,
+                          artwork.artist,
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
@@ -382,20 +392,20 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                   const SizedBox(height: 24),
 
                   // 5. Hafta - Görev 2: Zenginleştirilmiş Eser Hakkında Kartı
-                  _ArtworkDescriptionCard(description: currentArtwork.description),
+                  _ArtworkDescriptionCard(description: artwork.description),
                   const SizedBox(height: 16),
 
                   // 5. Hafta - Görev 2: Sanatçı Biyografisi Kartı
                   _ArtistBiographyCard(
-                    artistName: currentArtwork.artist,
-                    artworkYear: currentArtwork.year,
+                    artistName: artwork.artist,
+                    artworkYear: artwork.year,
                     categoryName: categoryName,
-                    customBio: currentArtwork.artistBio,
-                    customPeriod: currentArtwork.artistPeriod,
+                    customBio: artwork.artistBio,
+                    customPeriod: artwork.artistPeriod,
                   ),
                   const SizedBox(height: 24),
 
-                  // 5. Hafta - Görev 3: Değerlendirme Özeti, 1-5 Yıldız Formu ve İnceleme Listesi
+                  // 5. Hafta: Değerlendirme Özeti, 1-5 Yıldız Formu ve İnceleme Listesi (API + ReviewProvider)
                   _ReviewSummaryHeader(
                     averageRating: averageRating,
                     reviewCount: reviews.length,
@@ -414,43 +424,42 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                         _ratingError = null;
                       });
                     },
-                    onSubmit: () => _handleSubmitReview(currentArtwork, authProvider, reviewProvider),
+                    onSubmit: () => _handleSubmitReview(artwork, reviewProvider),
                   ),
                   const SizedBox(height: 18),
-                  if (isReviewLoading)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
+                  if (isLoadingReviews)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
                         child: CircularProgressIndicator(color: Color(0xFF5D4037)),
                       ),
                     )
-                  else if (reviewError != null)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Column(
-                          children: [
-                            Text(
-                              reviewError,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.red[700]),
+                  else if (reviewsError != null)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.red[50],
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.red[200]!),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            reviewsError,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.red[800], fontSize: 13.5),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => reviewProvider?.loadArtworkAndReviews(
+                              artwork.id,
+                              fallbackArtwork: artwork,
                             ),
-                            const SizedBox(height: 8),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF5D4037),
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: () {
-                                reviewProvider?.loadArtworkAndReviews(
-                                  currentArtwork.id,
-                                  fallbackArtwork: currentArtwork,
-                                );
-                              },
-                              child: const Text('Tekrar Dene'),
-                            ),
-                          ],
-                        ),
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('Tekrar Dene'),
+                          ),
+                        ],
                       ),
                     )
                   else
@@ -461,6 +470,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -870,7 +880,7 @@ class _ReviewFormCard extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
                     tooltip: '$starValue Yıldız',
-                    onPressed: () => onRatingChanged(starValue),
+                    onPressed: isSubmitting ? null : () => onRatingChanged(starValue),
                     icon: Icon(
                       isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
                       size: 32,
@@ -902,6 +912,7 @@ class _ReviewFormCard extends StatelessWidget {
             const SizedBox(height: 12),
             TextFormField(
               controller: commentController,
+              enabled: !isSubmitting,
               maxLines: 3,
               maxLength: 500,
               decoration: InputDecoration(
@@ -931,7 +942,7 @@ class _ReviewFormCard extends StatelessWidget {
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
+              child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF5D4037),
                   foregroundColor: Colors.white,
@@ -940,27 +951,21 @@ class _ReviewFormCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: isSubmitting ? null : onSubmit,
-                child: isSubmitting
+                icon: isSubmitting
                     ? const SizedBox(
-                        width: 20,
-                        height: 20,
+                        width: 18,
+                        height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: Colors.white,
                         ),
                       )
-                    : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.send_rounded, size: 18),
-                          SizedBox(width: 8),
-                          Text(
-                            'Değerlendirmeyi Gönder',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
+                    : const Icon(Icons.send_rounded, size: 18),
+                label: Text(
+                  isSubmitting ? 'Gönderiliyor...' : 'Değerlendirmeyi Gönder',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                onPressed: isSubmitting ? null : onSubmit,
               ),
             ),
           ],

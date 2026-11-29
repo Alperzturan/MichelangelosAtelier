@@ -3,11 +3,12 @@ import '../models/artwork_model.dart';
 import '../models/review_model.dart';
 import '../services/api_service.dart';
 
-// No: 23291238 State Yönetimi (Provider):
-// 5. Hafta: Eser detayı ve eleştiri/puanlama (GET/POST /reviews) durumlarını yöneten Provider.
+// 5. Hafta State Yönetimi (Provider):
+// Eser detayı (GET /artworks/{id}) ve inceleme/puanlama (GET & POST /reviews) durumlarını yönetir.
 class ReviewProvider extends ChangeNotifier {
   final ApiService _apiService;
 
+  int? _currentArtworkId;
   ArtworkModel? _artworkDetail;
   List<ReviewModel> _reviews = [];
   bool _isLoading = false;
@@ -18,12 +19,14 @@ class ReviewProvider extends ChangeNotifier {
   ReviewProvider({ApiService? apiService})
       : _apiService = apiService ?? ApiService();
 
+  int? get currentArtworkId => _currentArtworkId;
   ArtworkModel? get artworkDetail => _artworkDetail;
   List<ReviewModel> get reviews => _reviews;
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
   String? get errorMessage => _errorMessage;
   String? get submitError => _submitError;
+  bool get hasError => _errorMessage != null;
   int get reviewCount => _reviews.length;
 
   double get averageRating {
@@ -36,25 +39,37 @@ class ReviewProvider extends ChangeNotifier {
     int artworkId, {
     ArtworkModel? fallbackArtwork,
   }) async {
+    _currentArtworkId = artworkId;
     _isLoading = true;
     _errorMessage = null;
     _submitError = null;
     _artworkDetail = fallbackArtwork;
+    _reviews = [];
     notifyListeners();
 
     try {
-      // Eser detayı uç noktası henüz aktif değilse fallbackArtwork korunur
+      ArtworkModel? fetchedDetail = fallbackArtwork;
       try {
-        _artworkDetail = await _apiService.fetchArtworkById(artworkId);
+        fetchedDetail = await _apiService.fetchArtworkById(artworkId);
       } catch (_) {
-        _artworkDetail = fallbackArtwork;
+        fetchedDetail = fallbackArtwork;
       }
 
-      _reviews = await _apiService.fetchReviews(artworkId: artworkId);
+      final fetchedReviews = await _apiService.fetchReviews(artworkId: artworkId);
+
+      // Kullanıcı bu arada başka bir esere geçtiyse eski cevabı yoksay
+      if (_currentArtworkId != artworkId) return;
+
+      _artworkDetail = fetchedDetail;
+      _reviews = fetchedReviews;
       _isLoading = false;
       notifyListeners();
     } catch (e) {
-      _errorMessage = 'Değerlendirmeler yüklenemedi. Sunucu bağlantınızı kontrol edin.';
+      if (_currentArtworkId != artworkId) return;
+      final cleaned = e.toString().replaceFirst('Exception: ', '').trim();
+      _errorMessage = cleaned.isNotEmpty
+          ? cleaned
+          : 'Değerlendirmeler yüklenemedi. Sunucu bağlantınızı kontrol edin.';
       _isLoading = false;
       notifyListeners();
     }
@@ -75,12 +90,15 @@ class ReviewProvider extends ChangeNotifier {
         rating: rating,
         comment: comment,
       );
-      _reviews = [created, ..._reviews];
+
+      if (_currentArtworkId == artworkId) {
+        _reviews = [created, ..._reviews];
+      }
       _isSubmitting = false;
       notifyListeners();
       return true;
     } catch (e) {
-      _submitError = e.toString().replaceFirst('Exception: ', '');
+      _submitError = e.toString().replaceFirst('Exception: ', '').trim();
       _isSubmitting = false;
       notifyListeners();
       return false;

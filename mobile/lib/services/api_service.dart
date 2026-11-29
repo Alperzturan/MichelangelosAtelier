@@ -118,7 +118,27 @@ class ApiService {
     }
   }
 
-  // 5. Hafta: Tekil Eser Detayı (/api/v1/artworks/{id})
+  // FastAPI hata gövdesinden okunabilir Türkçe "detail" mesajını ayıklar
+  String _extractErrorMessage(http.Response response, String fallback) {
+    try {
+      final decoded = json.decode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic> && decoded['detail'] != null) {
+        final detail = decoded['detail'];
+        if (detail is String && detail.trim().isNotEmpty) {
+          return detail.trim();
+        }
+        if (detail is List && detail.isNotEmpty) {
+          final first = detail.first;
+          if (first is Map<String, dynamic> && first['msg'] != null) {
+            return first['msg'].toString();
+          }
+        }
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
+  // 5. Hafta: Tekil Eser Detayı (GET /api/v1/artworks/{id})
   Future<ArtworkModel> fetchArtworkById(int artworkId) async {
     final uri = Uri.parse('$baseUrl/api/v1/artworks/$artworkId');
     final response = await http.get(uri);
@@ -127,13 +147,18 @@ class ApiService {
       final data = json.decode(utf8.decode(response.bodyBytes));
       return ArtworkModel.fromJson(data);
     } else if (response.statusCode == 404) {
-      throw Exception('Sanat eseri bulunamadı.');
+      throw Exception(_extractErrorMessage(response, 'Sanat eseri bulunamadı.'));
     } else {
-      throw Exception('Eser detayı yüklenemedi (${response.statusCode}).');
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Eser detayı yüklenemedi (${response.statusCode}).',
+        ),
+      );
     }
   }
 
-  // 5. Hafta: Eser İncelemelerini Listeleme (/api/v1/reviews/?artwork_id=)
+  // 5. Hafta: Eser İncelemelerini Listeleme (GET /api/v1/reviews/?artwork_id=)
   Future<List<ReviewModel>> fetchReviews({int? artworkId}) async {
     final Map<String, String> queryParams = {};
     if (artworkId != null) {
@@ -149,13 +174,17 @@ class ApiService {
     if (response.statusCode == 200) {
       final Iterable data = json.decode(utf8.decode(response.bodyBytes));
       var reviews = data.map((item) => ReviewModel.fromJson(item)).toList();
-      // Backend query parametresini henüz filtrelemiyorsa istemci tarafında da güvence altına al
       if (artworkId != null) {
         reviews = reviews.where((r) => r.artworkId == artworkId).toList();
       }
       return reviews;
     } else {
-      throw Exception('Değerlendirmeler yüklenemedi (${response.statusCode}).');
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Değerlendirmeler yüklenemedi (${response.statusCode}).',
+        ),
+      );
     }
   }
 
@@ -180,7 +209,7 @@ class ApiService {
       body: json.encode({
         'artwork_id': artworkId,
         'rating': rating,
-        'comment': comment,
+        'comment': comment.trim(),
       }),
     );
 
@@ -189,8 +218,27 @@ class ApiService {
       return ReviewModel.fromJson(data);
     } else if (response.statusCode == 401) {
       throw Exception('Oturum süreniz dolmuş. Lütfen tekrar giriş yapın.');
+    } else if (response.statusCode == 404) {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Değerlendirilmek istenen sanat eseri bulunamadı.',
+        ),
+      );
+    } else if (response.statusCode == 422) {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Lütfen 1-5 arası puan ve geçerli bir yorum girin.',
+        ),
+      );
     } else {
-      throw Exception('Değerlendirme gönderilemedi (${response.statusCode}).');
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Değerlendirme gönderilemedi (${response.statusCode}).',
+        ),
+      );
     }
   }
 }
