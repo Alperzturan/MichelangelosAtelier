@@ -53,6 +53,27 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     }).toList();
   }
 
+  void _removeArtworkWithUndo(BuildContext context, ArtworkModel artwork) {
+    final removedIndex = LocalFavoritesStore.instance.removeById(artwork.id);
+    if (removedIndex < 0) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF3E2723),
+        content: Text('"${artwork.title}" atölyenizden çıkarıldı.'),
+        action: SnackBarAction(
+          label: 'Geri Al',
+          textColor: const Color(0xFFFFE082),
+          onPressed: () {
+            LocalFavoritesStore.instance.insertAt(removedIndex, artwork);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = _safeReadAuth(context);
@@ -117,6 +138,28 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           ),
                         ),
                       ),
+                    if (filteredFavorites.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 2, 18, 4),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.swipe_left_rounded,
+                              size: 15,
+                              color: Colors.grey[600],
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Koleksiyondan çıkarmak için sola kaydırın',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontStyle: FontStyle.italic,
+                                color: Colors.grey[650],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     Expanded(
                       child: favorites.isEmpty
                           ? const _EmptyAtelierState()
@@ -144,9 +187,42 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                                       context,
                                       artwork.categoryId,
                                     );
-                                    return _FavoriteArtworkCard(
-                                      artwork: artwork,
-                                      categoryName: categoryName,
+                                    return Dismissible(
+                                      key: ValueKey<String>('favorite-artwork-${artwork.id}'),
+                                      direction: DismissDirection.endToStart,
+                                      onDismissed: (_) => _removeArtworkWithUndo(context, artwork),
+                                      background: Container(
+                                        alignment: Alignment.centerRight,
+                                        padding: const EdgeInsets.symmetric(horizontal: 22),
+                                        decoration: BoxDecoration(
+                                          color: Colors.red[700],
+                                          borderRadius: BorderRadius.circular(14),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'Atölyeden Çıkar',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13.5,
+                                              ),
+                                            ),
+                                            SizedBox(width: 8),
+                                            Icon(
+                                              Icons.delete_sweep_rounded,
+                                              color: Colors.white,
+                                              size: 26,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      child: _FavoriteArtworkCard(
+                                        artwork: artwork,
+                                        categoryName: categoryName,
+                                        onRemoveTap: () => _removeArtworkWithUndo(context, artwork),
+                                      ),
                                     );
                                   },
                                 ),
@@ -370,10 +446,12 @@ class _EmptyAtelierState extends StatelessWidget {
 class _FavoriteArtworkCard extends StatelessWidget {
   final ArtworkModel artwork;
   final String? categoryName;
+  final VoidCallback? onRemoveTap;
 
   const _FavoriteArtworkCard({
     required this.artwork,
     this.categoryName,
+    this.onRemoveTap,
   });
 
   @override
@@ -430,29 +508,52 @@ class _FavoriteArtworkCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            artwork.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF3E2723),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  artwork.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF3E2723),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  artwork.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey[700],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            artwork.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey[700],
+                          if (onRemoveTap != null)
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 30,
+                                minHeight: 30,
+                              ),
+                              tooltip: 'Atölyeden Çıkar',
+                              onPressed: onRemoveTap,
+                              icon: const Icon(
+                                Icons.favorite_rounded,
+                                size: 20,
+                                color: Color(0xFFC62828),
+                              ),
                             ),
-                          ),
                         ],
                       ),
                       Row(
