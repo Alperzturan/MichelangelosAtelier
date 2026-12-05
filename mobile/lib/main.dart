@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'models/favorite_model.dart';
 import 'providers/auth_provider.dart';
 import 'providers/gallery_provider.dart';
 import 'providers/review_provider.dart';
@@ -153,6 +154,7 @@ class _UserProfileView extends StatelessWidget {
                 label: const Text('Oturumu Kapat'),
                 onPressed: () async {
                   await authProvider.logout();
+                  LocalFavoritesStore.instance.clear();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Başarıyla çıkış yapıldı.')),

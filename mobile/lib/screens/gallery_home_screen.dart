@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/artwork_model.dart';
+import '../models/favorite_model.dart';
+import '../providers/auth_provider.dart';
 import '../providers/gallery_provider.dart';
 
 class GalleryHomeScreen extends StatefulWidget {
@@ -219,6 +221,42 @@ class _ArtworkCard extends StatelessWidget {
 
   const _ArtworkCard({required this.artwork});
 
+  bool _isUserLoggedIn(BuildContext context) {
+    try {
+      return Provider.of<AuthProvider>(context, listen: false).isLoggedIn;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _onFavoriteToggle(BuildContext context) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+
+    if (!_isUserLoggedIn(context)) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.'),
+          backgroundColor: Color(0xFF5D4037),
+        ),
+      );
+      return;
+    }
+
+    final added = LocalFavoritesStore.instance.toggle(artwork);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          added
+              ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
+              : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
+        ),
+        backgroundColor: const Color(0xFF5D4037),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -237,23 +275,57 @@ class _ArtworkCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Hero(
-                tag: 'artwork-image-${artwork.id}',
-                child: CachedNetworkImage(
-                  imageUrl: artwork.imageUrl,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => Container(
-                    color: Colors.grey[200],
-                    child: const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D4037)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Hero(
+                    tag: 'artwork-image-${artwork.id}',
+                    child: CachedNetworkImage(
+                      imageUrl: artwork.imageUrl,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => Container(
+                        color: Colors.grey[200],
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFF5D4037),
+                          ),
+                        ),
+                      ),
+                      errorWidget: (context, url, error) => Container(
+                        color: Colors.grey[300],
+                        child: const Icon(Icons.broken_image, color: Colors.grey),
+                      ),
                     ),
                   ),
-                  errorWidget: (context, url, error) => Container(
-                    color: Colors.grey[300],
-                    child: const Icon(Icons.broken_image, color: Colors.grey),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: ValueListenableBuilder<List<ArtworkModel>>(
+                      valueListenable: LocalFavoritesStore.instance.itemsNotifier,
+                      builder: (context, favorites, _) {
+                        final isFav = favorites.any((item) => item.id == artwork.id);
+                        return Material(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => _onFavoriteToggle(context),
+                            child: Padding(
+                              padding: const EdgeInsets.all(7.0),
+                              child: Icon(
+                                isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                size: 19,
+                                color: isFav ? const Color(0xFFFF5252) : Colors.white,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
             Padding(
