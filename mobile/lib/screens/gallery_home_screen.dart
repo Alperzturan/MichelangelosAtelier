@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/artwork_model.dart';
-import '../models/favorite_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
 
 class GalleryHomeScreen extends StatefulWidget {
@@ -229,7 +229,15 @@ class _ArtworkCard extends StatelessWidget {
     }
   }
 
-  void _onFavoriteToggle(BuildContext context) {
+  FavoritesProvider? _safeReadFavorites(BuildContext context, {bool listen = true}) {
+    try {
+      return Provider.of<FavoritesProvider>(context, listen: listen);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _onFavoriteToggle(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
 
@@ -243,18 +251,30 @@ class _ArtworkCard extends StatelessWidget {
       return;
     }
 
-    final added = LocalFavoritesStore.instance.toggle(artwork);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          added
-              ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
-              : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
+    final favoritesProvider = _safeReadFavorites(context, listen: false);
+    if (favoritesProvider == null) return;
+
+    try {
+      final added = await favoritesProvider.toggleFavorite(artwork);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            added
+                ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
+                : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
+          ),
+          backgroundColor: const Color(0xFF5D4037),
+          duration: const Duration(seconds: 2),
         ),
-        backgroundColor: const Color(0xFF5D4037),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.red[700],
+        ),
+      );
+    }
   }
 
   @override
@@ -302,10 +322,10 @@ class _ArtworkCard extends StatelessWidget {
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: ValueListenableBuilder<List<ArtworkModel>>(
-                      valueListenable: LocalFavoritesStore.instance.itemsNotifier,
-                      builder: (context, favorites, _) {
-                        final isFav = favorites.any((item) => item.id == artwork.id);
+                    child: Builder(
+                      builder: (context) {
+                        final isFav =
+                            _safeReadFavorites(context)?.isFavorite(artwork.id) ?? false;
                         return Material(
                           color: Colors.black.withValues(alpha: 0.45),
                           shape: const CircleBorder(),
