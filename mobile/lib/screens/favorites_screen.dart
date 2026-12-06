@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/artwork_model.dart';
 import '../models/category_model.dart';
-import '../models/favorite_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
 
 class FavoritesScreen extends StatefulWidget {
@@ -32,15 +32,30 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     }
   }
 
-  String? _resolveCategoryName(BuildContext context, int categoryId) {
+  FavoritesProvider? _safeReadFavorites(BuildContext context, {bool listen = true}) {
     try {
-      final gallery = Provider.of<GalleryProvider>(context, listen: false);
-      for (final CategoryModel category in gallery.categories) {
-        if (category.id == categoryId) {
-          return category.name;
-        }
+      return Provider.of<FavoritesProvider>(context, listen: listen);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  GalleryProvider? _safeReadGallery(BuildContext context) {
+    try {
+      return Provider.of<GalleryProvider>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _resolveCategoryName(BuildContext context, int categoryId) {
+    final gallery = _safeReadGallery(context);
+    if (gallery == null) return null;
+    for (final CategoryModel category in gallery.categories) {
+      if (category.id == categoryId) {
+        return category.name;
       }
-    } catch (_) {}
+    }
     return null;
   }
 
@@ -53,25 +68,58 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     }).toList();
   }
 
-  void _removeArtworkWithUndo(BuildContext context, ArtworkModel artwork) {
-    final removedIndex = LocalFavoritesStore.instance.removeById(artwork.id);
+  Future<void> _refreshFavorites(BuildContext context) async {
+    final favoritesProvider = _safeReadFavorites(context, listen: false);
+    final gallery = _safeReadGallery(context);
+    await favoritesProvider?.loadFavorites(
+      knownArtworks: gallery?.artworks ?? const <ArtworkModel>[],
+    );
+  }
+
+  Future<void> _removeArtworkWithUndo(
+    BuildContext context,
+    FavoritesProvider favoritesProvider,
+    ArtworkModel artwork,
+  ) async {
+    final removedIndex =
+        favoritesProvider.favorites.indexWhere((item) => item.id == artwork.id);
     if (removedIndex < 0) return;
 
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        backgroundColor: const Color(0xFF3E2723),
-        content: Text('"${artwork.title}" atölyenizden çıkarıldı.'),
-        action: SnackBarAction(
-          label: 'Geri Al',
-          textColor: const Color(0xFFFFE082),
-          onPressed: () {
-            LocalFavoritesStore.instance.insertAt(removedIndex, artwork);
-          },
+
+    try {
+      await favoritesProvider.removeArtwork(artwork);
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF3E2723),
+          content: Text('"${artwork.title}" atölyenizden çıkarıldı.'),
+          action: SnackBarAction(
+            label: 'Geri Al',
+            textColor: const Color(0xFFFFE082),
+            onPressed: () async {
+              try {
+                await favoritesProvider.restoreArtwork(removedIndex, artwork);
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(e.toString().replaceFirst('Exception: ', '')),
+                    backgroundColor: Colors.red[700],
+                  ),
+                );
+              }
+            },
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.red[700],
+        ),
+      );
+    }
   }
 
   @override
@@ -79,157 +127,237 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final authProvider = _safeReadAuth(context);
     final isLoggedIn = authProvider?.isLoggedIn ?? false;
     final userName = authProvider?.currentUser?.fullName;
+    final favoritesProvider = _safeReadFavorites(context);
+    final favorites = favoritesProvider?.favorites ?? const <ArtworkModel>[];
+    final isLoading = favoritesProvider?.isLoading ?? false;
+    final errorMessage = favoritesProvider?.errorMessage;
+    final filteredFavorites = _applyLocalFilter(favorites);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Atölyem'),
+        actions: [
+          if (isLoggedIn)
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Yenile',
+              onPressed: isLoading ? null : () => _refreshFavorites(context),
+            ),
+        ],
       ),
       body: !isLoggedIn
           ? const _GuestAtelierPrompt()
-          : ValueListenableBuilder<List<ArtworkModel>>(
-              valueListenable: LocalFavoritesStore.instance.itemsNotifier,
-              builder: (context, favorites, _) {
-                final filteredFavorites = _applyLocalFilter(favorites);
-
-                return Column(
-                  children: [
-                    _AtelierHeaderBanner(
-                      userName: userName,
-                      totalCount: favorites.length,
-                    ),
-                    if (favorites.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                        child: TextField(
-                          controller: _filterController,
-                          onChanged: (val) => setState(() => _filterQuery = val),
-                          decoration: InputDecoration(
-                            hintText: 'Atölyemde eser veya sanatçı ara...',
-                            prefixIcon: const Icon(
-                              Icons.search,
-                              color: Color(0xFF5D4037),
-                            ),
-                            suffixIcon: _filterQuery.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear),
-                                    onPressed: () {
-                                      _filterController.clear();
-                                      setState(() => _filterQuery = '');
-                                    },
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: Colors.white,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 0,
-                              horizontal: 16,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFD7CCC8)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF5D4037),
-                                width: 1.5,
-                              ),
-                            ),
+          : Column(
+              children: [
+                _AtelierHeaderBanner(
+                  userName: userName,
+                  totalCount: favorites.length,
+                ),
+                if (favorites.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: TextField(
+                      controller: _filterController,
+                      onChanged: (val) => setState(() => _filterQuery = val),
+                      decoration: InputDecoration(
+                        hintText: 'Atölyemde eser veya sanatçı ara...',
+                        prefixIcon: const Icon(
+                          Icons.search,
+                          color: Color(0xFF5D4037),
+                        ),
+                        suffixIcon: _filterQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _filterController.clear();
+                                  setState(() => _filterQuery = '');
+                                },
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 0,
+                          horizontal: 16,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Color(0xFFD7CCC8)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF5D4037),
+                            width: 1.5,
                           ),
                         ),
                       ),
-                    if (filteredFavorites.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 2, 18, 4),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.swipe_left_rounded,
-                              size: 15,
-                              color: Colors.grey[600],
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Koleksiyondan çıkarmak için sola kaydırın',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontStyle: FontStyle.italic,
-                                color: Colors.grey[650],
-                              ),
-                            ),
-                          ],
+                    ),
+                  ),
+                if (filteredFavorites.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 2, 18, 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.swipe_left_rounded,
+                          size: 15,
+                          color: Colors.grey[600],
                         ),
-                      ),
-                    Expanded(
-                      child: favorites.isEmpty
-                          ? const _EmptyAtelierState()
-                          : filteredFavorites.isEmpty
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(24.0),
-                                    child: Text(
-                                      'Aramanızla eşleşen favori eser bulunamadı.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        color: Colors.grey[600],
-                                      ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Koleksiyondan çıkarmak için sola kaydırın',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic,
+                            color: Colors.grey[650],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: isLoading && favorites.isEmpty
+                      ? const Center(
+                          child: CircularProgressIndicator(
+                            color: Color(0xFF5D4037),
+                          ),
+                        )
+                      : errorMessage != null && favorites.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24.0),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(
+                                      Icons.error_outline,
+                                      size: 48,
+                                      color: Colors.red,
                                     ),
-                                  ),
-                                )
-                              : ListView.separated(
-                                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                                  itemCount: filteredFavorites.length,
-                                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                                  itemBuilder: (context, index) {
-                                    final artwork = filteredFavorites[index];
-                                    final categoryName = _resolveCategoryName(
-                                      context,
-                                      artwork.categoryId,
-                                    );
-                                    return Dismissible(
-                                      key: ValueKey<String>('favorite-artwork-${artwork.id}'),
-                                      direction: DismissDirection.endToStart,
-                                      onDismissed: (_) => _removeArtworkWithUndo(context, artwork),
-                                      background: Container(
-                                        alignment: Alignment.centerRight,
-                                        padding: const EdgeInsets.symmetric(horizontal: 22),
-                                        decoration: BoxDecoration(
-                                          color: Colors.red[700],
-                                          borderRadius: BorderRadius.circular(14),
-                                        ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
+                                    const SizedBox(height: 14),
+                                    Text(
+                                      errorMessage,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF5D4037),
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      onPressed: () => _refreshFavorites(context),
+                                      icon: const Icon(Icons.refresh, size: 18),
+                                      label: const Text('Tekrar Dene'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : RefreshIndicator(
+                              color: const Color(0xFF5D4037),
+                              onRefresh: () => _refreshFavorites(context),
+                              child: favorites.isEmpty
+                                  ? ListView(
+                                      physics: const AlwaysScrollableScrollPhysics(),
+                                      children: const [
+                                        SizedBox(height: 60),
+                                        _EmptyAtelierState(),
+                                      ],
+                                    )
+                                  : filteredFavorites.isEmpty
+                                      ? ListView(
+                                          physics: const AlwaysScrollableScrollPhysics(),
                                           children: [
-                                            Text(
-                                              'Atölyeden Çıkar',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 13.5,
+                                            const SizedBox(height: 80),
+                                            Center(
+                                              child: Padding(
+                                                padding: const EdgeInsets.all(24.0),
+                                                child: Text(
+                                                  'Aramanızla eşleşen favori eser bulunamadı.',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    color: Colors.grey[600],
+                                                  ),
+                                                ),
                                               ),
                                             ),
-                                            SizedBox(width: 8),
-                                            Icon(
-                                              Icons.delete_sweep_rounded,
-                                              color: Colors.white,
-                                              size: 26,
-                                            ),
                                           ],
+                                        )
+                                      : ListView.separated(
+                                          physics: const AlwaysScrollableScrollPhysics(),
+                                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                                          itemCount: filteredFavorites.length,
+                                          separatorBuilder: (_, _) =>
+                                              const SizedBox(height: 12),
+                                          itemBuilder: (context, index) {
+                                            final artwork = filteredFavorites[index];
+                                            final categoryName = _resolveCategoryName(
+                                              context,
+                                              artwork.categoryId,
+                                            );
+                                            return Dismissible(
+                                              key: ValueKey<String>(
+                                                'favorite-artwork-${artwork.id}',
+                                              ),
+                                              direction: DismissDirection.endToStart,
+                                              onDismissed: (_) {
+                                                if (favoritesProvider != null) {
+                                                  _removeArtworkWithUndo(
+                                                    context,
+                                                    favoritesProvider,
+                                                    artwork,
+                                                  );
+                                                }
+                                              },
+                                              background: Container(
+                                                alignment: Alignment.centerRight,
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 22,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.red[700],
+                                                  borderRadius: BorderRadius.circular(14),
+                                                ),
+                                                child: const Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Text(
+                                                      'Atölyeden Çıkar',
+                                                      style: TextStyle(
+                                                        color: Colors.white,
+                                                        fontWeight: FontWeight.bold,
+                                                        fontSize: 13.5,
+                                                      ),
+                                                    ),
+                                                    SizedBox(width: 8),
+                                                    Icon(
+                                                      Icons.delete_sweep_rounded,
+                                                      color: Colors.white,
+                                                      size: 26,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              child: _FavoriteArtworkCard(
+                                                artwork: artwork,
+                                                categoryName: categoryName,
+                                                onRemoveTap: favoritesProvider == null
+                                                    ? null
+                                                    : () => _removeArtworkWithUndo(
+                                                          context,
+                                                          favoritesProvider,
+                                                          artwork,
+                                                        ),
+                                              ),
+                                            );
+                                          },
                                         ),
-                                      ),
-                                      child: _FavoriteArtworkCard(
-                                        artwork: artwork,
-                                        categoryName: categoryName,
-                                        onRemoveTap: () => _removeArtworkWithUndo(context, artwork),
-                                      ),
-                                    );
-                                  },
-                                ),
-                    ),
-                  ],
-                );
-              },
+                            ),
+                ),
+              ],
             ),
     );
   }
@@ -355,10 +483,10 @@ class _GuestAtelierPrompt extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
+              const CircleAvatar(
                 radius: 34,
-                backgroundColor: const Color(0xFFF5EFEA),
-                child: const Icon(
+                backgroundColor: Color(0xFFF5EFEA),
+                child: Icon(
                   Icons.lock_person_rounded,
                   size: 34,
                   color: Color(0xFF5D4037),

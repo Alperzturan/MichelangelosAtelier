@@ -3,9 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/artwork_model.dart';
 import '../models/category_model.dart';
-import '../models/favorite_model.dart';
 import '../models/review_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
 import '../providers/review_provider.dart';
 
@@ -62,6 +62,14 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
   ReviewProvider? _safeReadReviews(BuildContext context, {bool listen = true}) {
     try {
       return Provider.of<ReviewProvider>(context, listen: listen);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  FavoritesProvider? _safeReadFavorites(BuildContext context, {bool listen = true}) {
+    try {
+      return Provider.of<FavoritesProvider>(context, listen: listen);
     } catch (_) {
       return null;
     }
@@ -193,6 +201,8 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
     final categoryName = _resolveCategoryName(context, artwork.categoryId);
     final authProvider = _safeReadAuth(context);
     final isLoggedIn = authProvider?.isLoggedIn ?? false;
+    final favoritesProvider = _safeReadFavorites(context);
+    final isFav = favoritesProvider?.isFavorite(artwork.id) ?? false;
 
     return Scaffold(
       body: RefreshIndicator(
@@ -218,44 +228,48 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
               overflow: TextOverflow.ellipsis,
             ),
             actions: [
-              ValueListenableBuilder<List<ArtworkModel>>(
-                valueListenable: LocalFavoritesStore.instance.itemsNotifier,
-                builder: (context, favorites, _) {
-                  final isFav = favorites.any((item) => item.id == artwork.id);
-                  return IconButton(
-                    tooltip: isFav ? 'Atölyeden Çıkar' : 'Atölyeme Ekle',
-                    icon: Icon(
-                      isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      color: isFav ? const Color(0xFFFF5252) : Colors.white,
-                    ),
-                    onPressed: () {
-                      final messenger = ScaffoldMessenger.of(context);
-                      messenger.hideCurrentSnackBar();
-                      if (!isLoggedIn) {
-                        messenger.showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.',
-                            ),
-                            backgroundColor: Color(0xFF5D4037),
-                          ),
-                        );
-                        return;
-                      }
-                      final added = LocalFavoritesStore.instance.toggle(artwork);
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            added
-                                ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
-                                : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
-                          ),
-                          backgroundColor: const Color(0xFF5D4037),
-                          duration: const Duration(seconds: 2),
+              IconButton(
+                tooltip: isFav ? 'Atölyeden Çıkar' : 'Atölyeme Ekle',
+                icon: Icon(
+                  isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: isFav ? const Color(0xFFFF5252) : Colors.white,
+                ),
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  messenger.hideCurrentSnackBar();
+                  if (!isLoggedIn) {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.',
                         ),
-                      );
-                    },
-                  );
+                        backgroundColor: Color(0xFF5D4037),
+                      ),
+                    );
+                    return;
+                  }
+                  if (favoritesProvider == null) return;
+                  try {
+                    final added = await favoritesProvider.toggleFavorite(artwork);
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          added
+                              ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
+                              : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
+                        ),
+                        backgroundColor: const Color(0xFF5D4037),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  } catch (e) {
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(e.toString().replaceFirst('Exception: ', '')),
+                        backgroundColor: Colors.red[700],
+                      ),
+                    );
+                  }
                 },
               ),
             ],
