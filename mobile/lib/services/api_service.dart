@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import '../models/artwork_model.dart';
 import '../models/category_model.dart';
+import '../models/favorite_model.dart';
 import '../models/review_model.dart';
 import 'storage_service.dart';
 
@@ -237,6 +238,120 @@ class ApiService {
         _extractErrorMessage(
           response,
           'Değerlendirme gönderilemedi (${response.statusCode}).',
+        ),
+      );
+    }
+  }
+
+  // Giriş yapmış kullanıcının favori koleksiyonunu getirir (GET /api/v1/favorites/)
+  Future<List<FavoriteModel>> fetchFavorites() async {
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('Favorileri görüntülemek için giriş yapmanız gerekiyor.');
+    }
+
+    final uri = Uri.parse('$baseUrl/api/v1/favorites/');
+    final response = await http.get(
+      uri,
+      headers: {
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      final Iterable data = json.decode(utf8.decode(response.bodyBytes));
+      return data
+          .map((item) => FavoriteModel.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } else if (response.statusCode == 401) {
+      throw Exception('Oturum süreniz dolmuş. Lütfen tekrar giriş yapın.');
+    } else {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Favoriler yüklenemedi (${response.statusCode}).',
+        ),
+      );
+    }
+  }
+
+  // Sanat eserini favorilere ekler (POST /api/v1/favorites/)
+  Future<FavoriteModel> addFavorite(int artworkId) async {
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('Favorilere eklemek için giriş yapmanız gerekiyor.');
+    }
+
+    final uri = Uri.parse('$baseUrl/api/v1/favorites/');
+    final response = await http.post(
+      uri,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: json.encode({'artwork_id': artworkId}),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = json.decode(utf8.decode(response.bodyBytes));
+      return FavoriteModel.fromJson(data as Map<String, dynamic>);
+    } else if (response.statusCode == 401) {
+      throw Exception('Oturum süreniz dolmuş. Lütfen tekrar giriş yapın.');
+    } else if (response.statusCode == 404) {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Favorilere eklenmek istenen sanat eseri bulunamadı.',
+        ),
+      );
+    } else if (response.statusCode == 409) {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Bu eser zaten favorilerinizde bulunuyor.',
+        ),
+      );
+    } else {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Favorilere eklenemedi (${response.statusCode}).',
+        ),
+      );
+    }
+  }
+
+  // Sanat eserini favorilerden çıkarır (DELETE /api/v1/favorites/{artwork_id})
+  Future<void> removeFavorite(int artworkId) async {
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('Favorilerden çıkarmak için giriş yapmanız gerekiyor.');
+    }
+
+    final uri = Uri.parse('$baseUrl/api/v1/favorites/$artworkId');
+    final response = await http.delete(
+      uri,
+      headers: {
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 204) {
+      return;
+    } else if (response.statusCode == 401) {
+      throw Exception('Oturum süreniz dolmuş. Lütfen tekrar giriş yapın.');
+    } else if (response.statusCode == 404) {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Favorilerinizde bu esere ait kayıt bulunamadı.',
+        ),
+      );
+    } else {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Favorilerden çıkarılamadı (${response.statusCode}).',
         ),
       );
     }

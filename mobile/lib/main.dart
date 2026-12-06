@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'models/favorite_model.dart';
 import 'providers/auth_provider.dart';
+import 'providers/favorites_provider.dart';
 import 'providers/gallery_provider.dart';
 import 'providers/review_provider.dart';
 import 'screens/admin_dashboard_screen.dart';
@@ -25,6 +25,17 @@ class MichelangelosAtelierApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()..tryAutoLogin()),
         ChangeNotifierProvider(create: (_) => GalleryProvider()..loadInitialData()),
         ChangeNotifierProvider(create: (_) => ReviewProvider()),
+        ChangeNotifierProxyProvider<AuthProvider, FavoritesProvider>(
+          create: (_) => FavoritesProvider(),
+          update: (_, auth, favoritesProvider) {
+            final provider = favoritesProvider ?? FavoritesProvider();
+            provider.syncAuthState(
+              isLoggedIn: auth.isLoggedIn,
+              userId: auth.currentUser?.id,
+            );
+            return provider;
+          },
+        ),
       ],
       child: MaterialApp(
         title: "Michelangelo's Atelier",
@@ -153,8 +164,12 @@ class _UserProfileView extends StatelessWidget {
                 icon: const Icon(Icons.logout),
                 label: const Text('Oturumu Kapat'),
                 onPressed: () async {
+                  final favoritesProvider = Provider.of<FavoritesProvider>(
+                    context,
+                    listen: false,
+                  );
                   await authProvider.logout();
-                  LocalFavoritesStore.instance.clear();
+                  favoritesProvider.clear();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Başarıyla çıkış yapıldı.')),
