@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../models/artwork_model.dart';
 import '../models/category_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
 export 'artwork_form_screen.dart';
 
@@ -18,6 +19,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   int? _selectedCategoryId;
+  final Set<int> _deletingIds = <int>{};
 
   @override
   void dispose() {
@@ -36,6 +38,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   GalleryProvider? _safeReadGallery(BuildContext context, {bool listen = true}) {
     try {
       return Provider.of<GalleryProvider>(context, listen: listen);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  FavoritesProvider? _safeReadFavorites(BuildContext context) {
+    try {
+      return Provider.of<FavoritesProvider>(context, listen: false);
     } catch (_) {
       return null;
     }
@@ -69,12 +79,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     if (!context.mounted) return;
     if (result is ArtworkModel) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             artwork == null
-                ? '"${result.title}" formu doğrulandı (ekleme kaydı hazır).'
-                : '"${result.title}" formu doğrulandı (güncelleme kaydı hazır).',
+                ? '"${result.title}" galeriye eklendi.'
+                : '"${result.title}" başarıyla güncellendi.',
           ),
           backgroundColor: const Color(0xFF5D4037),
         ),
@@ -82,16 +93,68 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  void _onDeletePressed(BuildContext context, ArtworkModel artwork) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+  Future<void> _onDeletePressed(BuildContext context, ArtworkModel artwork) async {
+    if (_deletingIds.contains(artwork.id)) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eseri Sil'),
         content: Text(
-          '"${artwork.title}" için silme işlemi API bağlantısı eklendiğinde aktif olacaktır.',
+          '"${artwork.title}" eserini galeriden kalıcı olarak silmek istediğinize emin misiniz?',
         ),
-        backgroundColor: const Color(0xFF5D4037),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Vazgeç'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red[700],
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Sil'),
+          ),
+        ],
       ),
     );
+
+    if (confirmed != true || !context.mounted) return;
+
+    final gallery = _safeReadGallery(context, listen: false);
+    if (gallery == null) return;
+
+    setState(() => _deletingIds.add(artwork.id));
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+
+    try {
+      await gallery.deleteArtwork(artwork.id);
+      if (context.mounted) {
+        _safeReadFavorites(context)?.syncArtworkDeleted(artwork.id);
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('"${artwork.title}" galeriden silindi.'),
+          backgroundColor: const Color(0xFF5D4037),
+        ),
+      );
+    } catch (e) {
+      final cleaned = e.toString().replaceFirst('Exception: ', '').trim();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
+          ),
+          backgroundColor: Colors.red[700],
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _deletingIds.remove(artwork.id));
+      }
+    }
   }
 
   @override
@@ -274,6 +337,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                         categories,
                                         artwork.categoryId,
                                       ),
+                                      isDeleting: _deletingIds.contains(artwork.id),
                                       onEdit: () => _openArtworkForm(
                                         context,
                                         artwork: artwork,
@@ -487,12 +551,14 @@ class _StatPill extends StatelessWidget {
 class _AdminArtworkCard extends StatelessWidget {
   final ArtworkModel artwork;
   final String? categoryName;
+  final bool isDeleting;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _AdminArtworkCard({
     required this.artwork,
     required this.categoryName,
+    this.isDeleting = false,
     required this.onEdit,
     required this.onDelete,
   });
@@ -509,7 +575,7 @@ class _AdminArtworkCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onEdit,
+        onTap: isDeleting ? null : onEdit,
         child: SizedBox(
           height: 104,
           child: Row(
@@ -612,14 +678,26 @@ class _AdminArtworkCard extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     tooltip: 'Düzenle',
                     icon: const Icon(Icons.edit_outlined, color: Color(0xFF5D4037)),
-                    onPressed: onEdit,
+                    onPressed: isDeleting ? null : onEdit,
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Sil',
-                    icon: Icon(Icons.delete_outline_rounded, color: Colors.red[700]),
-                    onPressed: onDelete,
-                  ),
+                  isDeleting
+                      ? const Padding(
+                          padding: EdgeInsets.all(10.0),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF5D4037),
+                            ),
+                          ),
+                        )
+                      : IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Sil',
+                          icon: Icon(Icons.delete_outline_rounded, color: Colors.red[700]),
+                          onPressed: onDelete,
+                        ),
                 ],
               ),
             ],

@@ -157,6 +157,22 @@ class FavoritesProvider extends ChangeNotifier {
     }
   }
 
+  void syncArtworkUpdated(ArtworkModel updated) {
+    final index = _favoriteArtworks.indexWhere((a) => a.id == updated.id);
+    if (index >= 0) {
+      _favoriteArtworks[index] = updated;
+      notifyListeners();
+    }
+  }
+
+  void syncArtworkDeleted(int artworkId) {
+    final before = _favoriteArtworks.length;
+    _favoriteArtworks.removeWhere((a) => a.id == artworkId);
+    if (_favoriteArtworks.length != before) {
+      notifyListeners();
+    }
+  }
+
   void clear() {
     _favoriteArtworks.clear();
     _errorMessage = null;

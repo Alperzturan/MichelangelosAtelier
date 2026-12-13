@@ -55,6 +55,7 @@ class MichelangelosAtelierApp extends StatelessWidget {
           '/': (context) => const MainNavigationScreen(),
           '/artwork-detail': (context) => const ArtworkDetailScreen(),
           '/register': (context) => const RegisterScreen(),
+          '/admin-dashboard': (context) => const AdminDashboardScreen(),
           '/artwork-form': (context) => const ArtworkFormScreen(),
         },
       ),

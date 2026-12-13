@@ -359,4 +359,125 @@ class ApiService {
       );
     }
   }
+
+  Future<String> _requireToken(String missingTokenMessage) async {
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception(missingTokenMessage);
+    }
+    return token;
+  }
+
+  Never _throwAdminArtworkError(
+    http.Response response, {
+    required String notFoundFallback,
+    required String validationFallback,
+    required String defaultFallback,
+  }) {
+    if (response.statusCode == 401) {
+      throw Exception('Oturum süreniz dolmuş. Lütfen tekrar giriş yapın.');
+    } else if (response.statusCode == 403) {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          'Bu işlem için yönetici (admin) yetkisi gereklidir.',
+        ),
+      );
+    } else if (response.statusCode == 404) {
+      throw Exception(_extractErrorMessage(response, notFoundFallback));
+    } else if (response.statusCode == 400 || response.statusCode == 422) {
+      throw Exception(_extractErrorMessage(response, validationFallback));
+    } else {
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          '$defaultFallback (${response.statusCode}).',
+        ),
+      );
+    }
+  }
+
+  // 7. Hafta (Admin): Yeni sanat eseri ekler (POST /api/v1/artworks/)
+  Future<ArtworkModel> createArtwork(ArtworkModel artwork) async {
+    final token = await _requireToken(
+      'Yeni sanat eseri eklemek için yönetici olarak giriş yapmanız gerekiyor.',
+    );
+
+    final uri = Uri.parse('$baseUrl/api/v1/artworks/');
+    final response = await http.post(
+      uri,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: json.encode(artwork.toCrudJson()),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = json.decode(utf8.decode(response.bodyBytes));
+      return ArtworkModel.fromJson(data as Map<String, dynamic>);
+    }
+
+    _throwAdminArtworkError(
+      response,
+      notFoundFallback: 'Belirtilen sanat akımı (kategori) bulunamadı.',
+      validationFallback: 'Lütfen eser bilgilerini eksiksiz ve geçerli formatta girin.',
+      defaultFallback: 'Sanat eseri eklenemedi',
+    );
+  }
+
+  // 7. Hafta (Admin): Mevcut sanat eserini günceller (PUT /api/v1/artworks/{artwork_id})
+  Future<ArtworkModel> updateArtwork(int artworkId, ArtworkModel artwork) async {
+    final token = await _requireToken(
+      'Sanat eserini güncellemek için yönetici olarak giriş yapmanız gerekiyor.',
+    );
+
+    final uri = Uri.parse('$baseUrl/api/v1/artworks/$artworkId');
+    final response = await http.put(
+      uri,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: json.encode(artwork.toCrudJson()),
+    );
+
+    if (response.statusCode == 200) {
+      final data = json.decode(utf8.decode(response.bodyBytes));
+      return ArtworkModel.fromJson(data as Map<String, dynamic>);
+    }
+
+    _throwAdminArtworkError(
+      response,
+      notFoundFallback: 'Güncellenecek sanat eseri veya kategori bulunamadı.',
+      validationFallback: 'Lütfen güncellenecek eser bilgilerini geçerli formatta girin.',
+      defaultFallback: 'Sanat eseri güncellenemedi',
+    );
+  }
+
+  // 7. Hafta (Admin): Sanat eserini siler (DELETE /api/v1/artworks/{artwork_id})
+  Future<void> deleteArtwork(int artworkId) async {
+    final token = await _requireToken(
+      'Sanat eserini silmek için yönetici olarak giriş yapmanız gerekiyor.',
+    );
+
+    final uri = Uri.parse('$baseUrl/api/v1/artworks/$artworkId');
+    final response = await http.delete(
+      uri,
+      headers: {
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 204) {
+      return;
+    }
+
+    _throwAdminArtworkError(
+      response,
+      notFoundFallback: 'Silinecek sanat eseri bulunamadı.',
+      validationFallback: 'Geçersiz eser silme isteği.',
+      defaultFallback: 'Sanat eseri silinemedi',
+    );
+  }
 }

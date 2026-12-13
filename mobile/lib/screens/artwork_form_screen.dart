@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/artwork_model.dart';
 import '../models/category_model.dart';
+import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
 
 class ArtworkFormScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
   ArtworkModel? _editingArtwork;
   int? _selectedCategoryId;
   bool _initialized = false;
+  bool _isSubmitting = false;
   String _previewUrl = '';
 
   bool get _isEditMode => _editingArtwork != null;
@@ -67,12 +69,24 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
     super.dispose();
   }
 
-  List<CategoryModel> _safeReadCategories(BuildContext context) {
+  GalleryProvider? _safeReadGallery(BuildContext context) {
     try {
-      return Provider.of<GalleryProvider>(context, listen: false).categories;
+      return Provider.of<GalleryProvider>(context, listen: false);
     } catch (_) {
-      return const <CategoryModel>[];
+      return null;
     }
+  }
+
+  FavoritesProvider? _safeReadFavorites(BuildContext context) {
+    try {
+      return Provider.of<FavoritesProvider>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<CategoryModel> _safeReadCategories(BuildContext context) {
+    return _safeReadGallery(context)?.categories ?? const <CategoryModel>[];
   }
 
   bool _isValidHttpUrl(String value) {
@@ -84,11 +98,24 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
     return uri != null && uri.host.isNotEmpty;
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_isSubmitting) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final categories = _safeReadCategories(context);
+    final int? categoryId = _selectedCategoryId ??
+        (categories.isNotEmpty ? categories.first.id : null);
+    if (categoryId == null || categoryId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Lütfen geçerli bir sanat akımı seçin.'),
+          backgroundColor: Colors.red[700],
+        ),
+      );
+      return;
+    }
+
     final int parsedYear = int.parse(_yearController.text.trim());
-    final int categoryId = _selectedCategoryId ?? 1;
 
     final resultArtwork = ArtworkModel(
       id: _editingArtwork?.id ?? 0,
@@ -100,7 +127,38 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
       categoryId: categoryId,
     );
 
-    Navigator.pop(context, resultArtwork);
+    final gallery = _safeReadGallery(context);
+    if (gallery == null) {
+      Navigator.pop(context, resultArtwork);
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final ArtworkModel savedArtwork = _isEditMode
+          ? await gallery.updateArtwork(_editingArtwork!.id, resultArtwork)
+          : await gallery.createArtwork(resultArtwork);
+
+      if (_isEditMode && mounted) {
+        _safeReadFavorites(context)?.syncArtworkUpdated(savedArtwork);
+      }
+
+      if (!mounted) return;
+      Navigator.pop(context, savedArtwork);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      final cleaned = e.toString().replaceFirst('Exception: ', '').trim();
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            cleaned.isNotEmpty ? cleaned : 'İşlem sırasında bir hata oluştu.',
+          ),
+          backgroundColor: Colors.red[700],
+        ),
+      );
+    }
   }
 
   InputDecoration _fieldDecoration({
@@ -309,14 +367,25 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                icon: Icon(
-                  _isEditMode ? Icons.save_rounded : Icons.add_circle_outline_rounded,
-                ),
+                icon: _isSubmitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Icon(
+                        _isEditMode ? Icons.save_rounded : Icons.add_circle_outline_rounded,
+                      ),
                 label: Text(
-                  _isEditMode ? 'Değişiklikleri Kaydet' : 'Eseri Galeriye Ekle',
+                  _isSubmitting
+                      ? (_isEditMode ? 'Güncelleniyor...' : 'Kaydediliyor...')
+                      : (_isEditMode ? 'Değişiklikleri Kaydet' : 'Eseri Galeriye Ekle'),
                   style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
                 ),
-                onPressed: _handleSave,
+                onPressed: _isSubmitting ? null : _handleSave,
               ),
               const SizedBox(height: 12),
               OutlinedButton(
@@ -328,7 +397,7 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: () => Navigator.pop(context),
+                onPressed: _isSubmitting ? null : () => Navigator.pop(context),
                 child: const Text('Vazgeç'),
               ),
             ],

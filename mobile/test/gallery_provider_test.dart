@@ -7,8 +7,10 @@ import 'package:mobile/services/api_service.dart';
 // Mock ApiService for Gallery tests
 class FakeGalleryApiService extends ApiService {
   bool shouldFail = false;
+  bool shouldFailMutation = false;
   int? lastCategoryId;
   String? lastQuery;
+  int nextId = 3;
 
   final List<CategoryModel> mockCategories = [
     CategoryModel(id: 1, name: 'Yüksek Rönesans', description: 'Rönesans sanatı'),
@@ -39,7 +41,7 @@ class FakeGalleryApiService extends ApiService {
   @override
   Future<List<CategoryModel>> fetchCategories() async {
     if (shouldFail) throw Exception('Kategori hatası');
-    return mockCategories;
+    return List<CategoryModel>.from(mockCategories);
   }
 
   @override
@@ -52,7 +54,7 @@ class FakeGalleryApiService extends ApiService {
     lastCategoryId = categoryId;
     lastQuery = query ?? search;
 
-    var filtered = mockArtworks;
+    var filtered = List<ArtworkModel>.from(mockArtworks);
     if (categoryId != null) {
       filtered = filtered.where((a) => a.categoryId == categoryId).toList();
     }
@@ -64,6 +66,38 @@ class FakeGalleryApiService extends ApiService {
           .toList();
     }
     return filtered;
+  }
+
+  @override
+  Future<ArtworkModel> createArtwork(ArtworkModel artwork) async {
+    if (shouldFailMutation) {
+      throw Exception('Bu işlem için yönetici (admin) yetkisi gereklidir.');
+    }
+    final created = artwork.copyWith(id: nextId++);
+    mockArtworks.add(created);
+    return created;
+  }
+
+  @override
+  Future<ArtworkModel> updateArtwork(int artworkId, ArtworkModel artwork) async {
+    if (shouldFailMutation) {
+      throw Exception('Güncellenecek sanat eseri bulunamadı.');
+    }
+    final index = mockArtworks.indexWhere((a) => a.id == artworkId);
+    if (index < 0) {
+      throw Exception('Güncellenecek sanat eseri bulunamadı.');
+    }
+    final updated = artwork.copyWith(id: artworkId);
+    mockArtworks[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> deleteArtwork(int artworkId) async {
+    if (shouldFailMutation) {
+      throw Exception('Silinecek sanat eseri bulunamadı.');
+    }
+    mockArtworks.removeWhere((a) => a.id == artworkId);
   }
 }
 
@@ -136,6 +170,73 @@ void main() {
       expect(galleryProvider.isLoading, isFalse);
       expect(galleryProvider.hasError, isTrue);
       expect(galleryProvider.errorMessage, isNotNull);
+    });
+
+    test('createArtwork eseri eklemeli ve galeri listesini anlık yenilemelidir', () async {
+      await galleryProvider.loadInitialData();
+      expect(galleryProvider.artworkCount, equals(2));
+
+      final draft = ArtworkModel(
+        id: 0,
+        title: 'Pieta',
+        artist: 'Michelangelo',
+        year: 1499,
+        imageUrl: 'https://example.com/pieta.jpg',
+        description: 'Mermer heykel',
+        categoryId: 1,
+      );
+
+      final created = await galleryProvider.createArtwork(draft);
+
+      expect(created.id, equals(3));
+      expect(galleryProvider.isMutating, isFalse);
+      expect(galleryProvider.mutationError, isNull);
+      expect(galleryProvider.artworkCount, equals(3));
+      expect(galleryProvider.artworks.any((a) => a.title == 'Pieta'), isTrue);
+    });
+
+    test('updateArtwork eseri güncellemeli ve listedeki veriyi yenilemelidir', () async {
+      await galleryProvider.loadInitialData();
+
+      final updatedInput = galleryProvider.artworks.first.copyWith(
+        title: 'Davud (Restore Edildi)',
+        year: 1504,
+      );
+
+      final updated = await galleryProvider.updateArtwork(1, updatedInput);
+
+      expect(updated.title, equals('Davud (Restore Edildi)'));
+      expect(galleryProvider.isMutating, isFalse);
+      expect(
+        galleryProvider.artworks.firstWhere((a) => a.id == 1).title,
+        equals('Davud (Restore Edildi)'),
+      );
+    });
+
+    test('deleteArtwork eseri silmeli ve listeyi anlık yenilemelidir', () async {
+      await galleryProvider.loadInitialData();
+      expect(galleryProvider.artworkCount, equals(2));
+
+      await galleryProvider.deleteArtwork(2);
+
+      expect(galleryProvider.isMutating, isFalse);
+      expect(galleryProvider.artworkCount, equals(1));
+      expect(galleryProvider.artworks.any((a) => a.id == 2), isFalse);
+    });
+
+    test('CRUD hata durumunda mutationError atanmalı ve mevcut galeri listesi korunmalıdır', () async {
+      await galleryProvider.loadInitialData();
+      fakeApi.shouldFailMutation = true;
+
+      await expectLater(
+        () => galleryProvider.deleteArtwork(1),
+        throwsException,
+      );
+
+      expect(galleryProvider.isMutating, isFalse);
+      expect(galleryProvider.mutationError, contains('bulunamadı'));
+      expect(galleryProvider.hasError, isFalse);
+      expect(galleryProvider.artworkCount, equals(2));
     });
   });
 }

@@ -47,4 +47,40 @@ class ArtworkModel {
       if (artistPeriod != null) 'artist_period': artistPeriod,
     };
   }
+
+  /// Backend ArtworkCreate / ArtworkUpdate şemalarıyla birebir örtüşen payload üretir.
+  Map<String, dynamic> toCrudJson() {
+    return {
+      'title': title.trim(),
+      'artist': artist.trim(),
+      'year': year,
+      'image_url': imageUrl.trim(),
+      'description': description.trim(),
+      'category_id': categoryId,
+    };
+  }
+
+  ArtworkModel copyWith({
+    int? id,
+    String? title,
+    String? artist,
+    int? year,
+    String? imageUrl,
+    String? description,
+    int? categoryId,
+    String? artistBio,
+    String? artistPeriod,
+  }) {
+    return ArtworkModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      year: year ?? this.year,
+      imageUrl: imageUrl ?? this.imageUrl,
+      description: description ?? this.description,
+      categoryId: categoryId ?? this.categoryId,
+      artistBio: artistBio ?? this.artistBio,
+      artistPeriod: artistPeriod ?? this.artistPeriod,
+    );
+  }
 }
