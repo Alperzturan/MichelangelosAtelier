@@ -5,6 +5,7 @@ import '../models/artwork_model.dart';
 import '../models/category_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/gallery_provider.dart';
+export 'artwork_form_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -624,20 +625,6 @@ class _AdminArtworkCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class ArtworkFormScreen extends StatelessWidget {
-  const ArtworkFormScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Eser Ekle / Düzenle')),
-      body: const Center(
-        child: Text('ArtworkFormScreen İskeleti'),
       ),
     );
   }
