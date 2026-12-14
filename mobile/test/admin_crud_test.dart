@@ -286,8 +286,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.text('Eseri Sil'), findsOneWidget);
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Sil'));
+      expect(find.text('Eseri Silmeyi Onayla'), findsOneWidget);
+      await tester.tap(find.text('Kalıcı Olarak Sil'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
