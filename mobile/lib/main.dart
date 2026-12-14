@@ -78,32 +78,42 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
     final isLoggedIn = authProvider.isLoggedIn;
+    final isAdmin = authProvider.isAdmin;
 
     final List<Widget> screens = [
       const GalleryHomeScreen(),
       const FavoritesScreen(),
-      const AdminDashboardScreen(),
+      if (isAdmin) const AdminDashboardScreen(),
       isLoggedIn
           ? _UserProfileView(onLogout: () => setState(() => _selectedIndex = 0))
           : LoginScreen(onLoginSuccess: () => setState(() => _selectedIndex = 0)),
     ];
 
+    final List<BottomNavigationBarItem> navItems = [
+      const BottomNavigationBarItem(icon: Icon(Icons.museum), label: 'Galeri'),
+      const BottomNavigationBarItem(icon: Icon(Icons.favorite), label: 'Atölyem'),
+      if (isAdmin)
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.admin_panel_settings),
+          label: 'Yönetim',
+        ),
+      BottomNavigationBarItem(
+        icon: Icon(isLoggedIn ? Icons.account_circle : Icons.person),
+        label: isLoggedIn ? 'Profil' : 'Giriş',
+      ),
+    ];
+
+    final int safeIndex =
+        _selectedIndex >= screens.length ? 0 : _selectedIndex;
+
     return Scaffold(
-      body: screens[_selectedIndex],
+      body: screens[safeIndex],
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
+        currentIndex: safeIndex,
         type: BottomNavigationBarType.fixed,
         selectedItemColor: const Color(0xFF5D4037),
         onTap: (index) => setState(() => _selectedIndex = index),
-        items: [
-          const BottomNavigationBarItem(icon: Icon(Icons.museum), label: 'Galeri'),
-          const BottomNavigationBarItem(icon: Icon(Icons.favorite), label: 'Atölyem'),
-          const BottomNavigationBarItem(icon: Icon(Icons.admin_panel_settings), label: 'Yönetim'),
-          BottomNavigationBarItem(
-            icon: Icon(isLoggedIn ? Icons.account_circle : Icons.person),
-            label: isLoggedIn ? 'Profil' : 'Giriş',
-          ),
-        ],
+        items: navItems,
       ),
     );
   }
@@ -155,7 +165,20 @@ class _UserProfileView extends StatelessWidget {
                 ),
                 backgroundColor: user?.role == 'admin' ? Colors.deepOrange : const Color(0xFF8D6E63),
               ),
-              const SizedBox(height: 36),
+              if (authProvider.isAdmin) ...[
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF5D4037),
+                    side: const BorderSide(color: Color(0xFF5D4037)),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                  ),
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  label: const Text('Yönetim Paneline Git'),
+                  onPressed: () => Navigator.pushNamed(context, '/admin-dashboard'),
+                ),
+              ],
+              const SizedBox(height: 24),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red[700],
