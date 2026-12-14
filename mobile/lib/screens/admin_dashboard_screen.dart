@@ -6,6 +6,7 @@ import '../models/category_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
+import '../widgets/delete_artwork_dialog.dart';
 export 'artwork_form_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -96,31 +97,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<void> _onDeletePressed(BuildContext context, ArtworkModel artwork) async {
     if (_deletingIds.contains(artwork.id)) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Eseri Sil'),
-        content: Text(
-          '"${artwork.title}" eserini galeriden kalıcı olarak silmek istediğinize emin misiniz?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Vazgeç'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red[700],
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Sil'),
-          ),
-        ],
-      ),
-    );
+    final confirmed = await showDeleteArtworkDialog(context, artwork);
 
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
 
     final gallery = _safeReadGallery(context, listen: false);
     if (gallery == null) return;
