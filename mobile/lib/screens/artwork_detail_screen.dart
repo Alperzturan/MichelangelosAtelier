@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
 import '../providers/review_provider.dart';
+import '../widgets/delete_artwork_dialog.dart';
 
 class ArtworkDetailScreen extends StatefulWidget {
   final ArtworkModel? initialArtwork;
@@ -201,6 +202,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
     final categoryName = _resolveCategoryName(context, artwork.categoryId);
     final authProvider = _safeReadAuth(context);
     final isLoggedIn = authProvider?.isLoggedIn ?? false;
+    final isAdmin = authProvider?.isAdmin ?? false;
     final favoritesProvider = _safeReadFavorites(context);
     final isFav = favoritesProvider?.isFavorite(artwork.id) ?? false;
 
@@ -228,6 +230,72 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
               overflow: TextOverflow.ellipsis,
             ),
             actions: [
+              if (isAdmin) ...[
+                IconButton(
+                  tooltip: 'Eseri Düzenle',
+                  icon: const Icon(Icons.edit_outlined, color: Colors.white),
+                  onPressed: () async {
+                    final result = await Navigator.pushNamed(
+                      context,
+                      '/artwork-form',
+                      arguments: artwork,
+                    );
+                    if (!context.mounted) return;
+                    if (result is ArtworkModel) {
+                      await reviewProvider?.loadArtworkAndReviews(
+                        result.id,
+                        fallbackArtwork: result,
+                      );
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('"${result.title}" başarıyla güncellendi.'),
+                          backgroundColor: const Color(0xFF5D4037),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Eseri Sil',
+                  icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+                  onPressed: () async {
+                    final confirmed = await showDeleteArtworkDialog(context, artwork);
+                    if (!confirmed || !context.mounted) return;
+
+                    GalleryProvider? gallery;
+                    try {
+                      gallery = Provider.of<GalleryProvider>(context, listen: false);
+                    } catch (_) {}
+                    if (gallery == null) return;
+
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      await gallery.deleteArtwork(artwork.id);
+                      if (context.mounted) {
+                        favoritesProvider?.syncArtworkDeleted(artwork.id);
+                        Navigator.pop(context, true);
+                      }
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text('"${artwork.title}" galeriden silindi.'),
+                          backgroundColor: const Color(0xFF5D4037),
+                        ),
+                      );
+                    } catch (e) {
+                      final cleaned = e.toString().replaceFirst('Exception: ', '').trim();
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
+                          ),
+                          backgroundColor: Colors.red[700],
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ],
               IconButton(
                 tooltip: isFav ? 'Atölyeden Çıkar' : 'Atölyeme Ekle',
                 icon: Icon(
