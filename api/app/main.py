@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.core.exceptions import register_exception_handlers
 
 from app.endpoints.health import health_router
 from app.endpoints.users import router as users_router
@@ -20,6 +21,8 @@ app = FastAPI(
     redoc_url="/redoc",
     debug=settings.DEBUG,
 )
+
+register_exception_handlers(app)
 
 
 app.add_middleware(

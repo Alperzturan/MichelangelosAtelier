@@ -1,6 +1,12 @@
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.sanitization import (
+    clean_optional_text,
+    clean_required_text,
+    clean_url,
+)
+
 
 class ArtworkBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=200, description="Sanat eserinin başlığı")
@@ -10,20 +16,20 @@ class ArtworkBase(BaseModel):
     description: Optional[str] = Field(None, description="Eser hakkında açıklama")
     category_id: int = Field(..., gt=0, description="Sanat akımı kategori ID'si")
 
-    @field_validator("title", "artist", "image_url")
+    @field_validator("title", "artist")
     @classmethod
-    def strip_and_check_not_empty(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Bu alan boş bırakılamaz.")
-        return cleaned
+    def sanitize_required_fields(cls, value: str) -> str:
+        return clean_required_text(value)
+
+    @field_validator("description")
+    @classmethod
+    def sanitize_description(cls, value: Optional[str]) -> Optional[str]:
+        return clean_optional_text(value, allow_newlines=True)
 
     @field_validator("image_url")
     @classmethod
     def validate_image_url(cls, value: str) -> str:
-        if not (value.startswith("http://") or value.startswith("https://")):
-            raise ValueError("Görsel URL'si 'http://' veya 'https://' ile başlamalıdır.")
-        return value
+        return clean_url(value)
 
 
 class ArtworkCreate(ArtworkBase):
@@ -38,24 +44,24 @@ class ArtworkUpdate(BaseModel):
     description: Optional[str] = None
     category_id: Optional[int] = Field(None, gt=0)
 
-    @field_validator("title", "artist", "image_url")
+    @field_validator("title", "artist")
     @classmethod
-    def strip_optional_not_empty(cls, value: Optional[str]) -> Optional[str]:
+    def sanitize_optional_required_fields(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
             return None
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Bu alan boş bırakılamaz.")
-        return cleaned
+        return clean_required_text(value)
+
+    @field_validator("description")
+    @classmethod
+    def sanitize_optional_description(cls, value: Optional[str]) -> Optional[str]:
+        return clean_optional_text(value, allow_newlines=True)
 
     @field_validator("image_url")
     @classmethod
     def validate_optional_image_url(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
             return None
-        if not (value.startswith("http://") or value.startswith("https://")):
-            raise ValueError("Görsel URL'si 'http://' veya 'https://' ile başlamalıdır.")
-        return value
+        return clean_url(value)
 
 
 class ArtworkResponse(ArtworkBase):

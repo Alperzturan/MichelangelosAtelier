@@ -2,6 +2,8 @@ from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.sanitization import clean_required_text
+
 
 class ReviewCreate(BaseModel):
     artwork_id: int = Field(..., gt=0, description="Değerlendirilen sanat eserinin ID'si")
@@ -11,10 +13,7 @@ class ReviewCreate(BaseModel):
     @field_validator("comment")
     @classmethod
     def comment_must_not_be_blank(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Yorum metni boş olamaz.")
-        return cleaned
+        return clean_required_text(value, field_name="Yorum metni", allow_newlines=True)
 
 
 class ReviewResponse(BaseModel):
