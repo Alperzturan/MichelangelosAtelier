@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_admin_user
+from app.core.sanitization import clean_search_query
 from app.models.artwork import Artwork
 from app.models.category import Category
 from app.models.user import User
@@ -29,8 +30,9 @@ def get_artworks(
     if category_id is not None:
         stmt = stmt.where(Artwork.category_id == category_id)
 
-    if q:
-        search_filter = f"%{q.strip()}%"
+    cleaned_query = clean_search_query(q)
+    if cleaned_query:
+        search_filter = f"%{cleaned_query}%"
         stmt = stmt.where(
             or_(
                 Artwork.title.ilike(search_filter),

@@ -4,6 +4,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.sanitization import clean_email
 from app.core.security import get_password_hash, verify_password, create_access_token
 from app.core.deps import get_current_user
 from app.models.user import User
@@ -43,7 +44,11 @@ def login_form(
     db: Session = Depends(get_db)
 ):
 
-    user = db.query(User).filter(User.email == form_data.username).first()
+    try:
+        normalized_email = clean_email(form_data.username)
+    except ValueError:
+        normalized_email = ""
+    user = db.query(User).filter(User.email == normalized_email).first()
 
     if not user or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(
