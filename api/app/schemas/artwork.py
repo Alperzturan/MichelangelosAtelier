@@ -44,6 +44,13 @@ class ArtworkUpdate(BaseModel):
     description: Optional[str] = None
     category_id: Optional[int] = Field(None, gt=0)
 
+    @field_validator("title", "artist", "year", "image_url", "category_id", mode="before")
+    @classmethod
+    def reject_null_required_fields(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be null.")
+        return value
+
     @field_validator("title", "artist")
     @classmethod
     def sanitize_optional_required_fields(cls, value: Optional[str]) -> Optional[str]:

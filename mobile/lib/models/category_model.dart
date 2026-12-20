@@ -13,14 +13,11 @@ class CategoryModel {
     return CategoryModel(
       id: json['id'],
       name: json['name'],
-      description: json['description'],
+      description: json['description'] as String? ?? '',
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'name': name,
-      'description': description,
-    };
+    return {'name': name, 'description': description};
   }
 }
