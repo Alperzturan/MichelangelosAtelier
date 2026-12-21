@@ -296,6 +296,7 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
               // Sanat Akımı / Kategori Seçimi (category_id > 0, zorunlu)
               DropdownButtonFormField<int>(
                 initialValue: dropdownValue,
+                isExpanded: true,
                 decoration: _fieldDecoration(
                   label: 'Sanat Akımı (Kategori) *',
                   hint: 'Sanat akımı seçin',
@@ -305,7 +306,11 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
                     .map(
                       (cat) => DropdownMenuItem<int>(
                         value: cat.id,
-                        child: Text(cat.name),
+                        child: Text(
+                          cat.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     )
                     .toList(),

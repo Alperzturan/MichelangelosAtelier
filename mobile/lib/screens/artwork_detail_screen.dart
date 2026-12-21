@@ -637,12 +637,14 @@ class _ArtworkDescriptionCard extends StatelessWidget {
             children: [
               Icon(Icons.menu_book_rounded, size: 20, color: Color(0xFF5D4037)),
               SizedBox(width: 8),
-              Text(
-                'Eser Hakkında',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF3E2723),
+              Expanded(
+                child: Text(
+                  'Eser Hakkında',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF3E2723),
+                  ),
                 ),
               ),
             ],
@@ -792,12 +794,14 @@ class _ArtistBiographyCard extends StatelessWidget {
             children: [
               Icon(Icons.person_pin_rounded, size: 20, color: Color(0xFF5D4037)),
               SizedBox(width: 8),
-              Text(
-                'Sanatçı Biyografisi',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF3E2723),
+              Expanded(
+                child: Text(
+                  'Sanatçı Biyografisi',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF3E2723),
+                  ),
                 ),
               ),
             ],
@@ -1003,26 +1007,30 @@ class _ReviewFormCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 2,
+              runSpacing: 4,
               children: [
                 ...List.generate(5, (index) {
                   final starValue = index + 1;
                   final isFilled = starValue <= selectedRating;
                   return IconButton(
+                    visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                     tooltip: '$starValue Yıldız',
                     onPressed: isSubmitting ? null : () => onRatingChanged(starValue),
                     icon: Icon(
                       isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
-                      size: 32,
+                      size: 30,
                       color: isFilled ? const Color(0xFFD97706) : const Color(0xFFBDBDBD),
                     ),
                   );
                 }),
-                const SizedBox(width: 8),
                 if (selectedRating > 0)
-                  Flexible(
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
                     child: Text(
                       _ratingLabels[selectedRating],
                       style: const TextStyle(
