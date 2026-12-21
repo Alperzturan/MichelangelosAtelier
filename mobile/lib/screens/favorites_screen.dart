@@ -147,7 +147,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       ),
       body: !isLoggedIn
           ? const _GuestAtelierPrompt()
-          : Column(
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Column(
               children: [
                 _AtelierHeaderBanner(
                   userName: userName,
@@ -358,6 +361,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                             ),
                 ),
               ],
+            ),
+              ),
             ),
     );
   }

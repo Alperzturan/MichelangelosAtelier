@@ -206,6 +206,9 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
     final favoritesProvider = _safeReadFavorites(context);
     final isFav = favoritesProvider?.isFavorite(artwork.id) ?? false;
 
+    final double expandedHeaderHeight =
+        MediaQuery.of(context).size.height < 620 ? 230.0 : 360.0;
+
     return Scaffold(
       body: RefreshIndicator(
         color: const Color(0xFF5D4037),
@@ -217,9 +220,8 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
         },
         child: CustomScrollView(
         slivers: [
-          // 5. Hafta - Görev 1: Hero Animasyonlu Büyük Görsel & Daralabilir Üst Başlık
           SliverAppBar(
-            expandedHeight: 360,
+            expandedHeight: expandedHeaderHeight,
             pinned: true,
             stretch: true,
             backgroundColor: const Color(0xFF5D4037),
@@ -345,7 +347,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
               builder: (context, constraints) {
                 final topPadding = MediaQuery.of(context).padding.top;
                 final minHeight = kToolbarHeight + topPadding;
-                const maxHeight = 360.0;
+                final maxHeight = expandedHeaderHeight;
                 final expandRatio = ((constraints.maxHeight - minHeight) /
                         (maxHeight - minHeight))
                     .clamp(0.0, 1.0);
@@ -431,8 +433,11 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
 
           // Eser Temel Bilgileri
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -592,6 +597,8 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                   const SizedBox(height: 28),
                 ],
               ),
+            ),
+          ),
             ),
           ),
         ],

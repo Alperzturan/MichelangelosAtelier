@@ -173,7 +173,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           : null,
       body: (!isLoggedIn || !isAdmin)
           ? _AdminAccessDeniedView(isLoggedIn: isLoggedIn)
-          : Column(
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Column(
               children: [
                 _AdminSummaryHeader(
                   adminName: authProvider?.currentUser?.fullName ?? 'Yönetici',
@@ -328,6 +331,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                 ),
               ],
+            ),
+              ),
             ),
     );
   }

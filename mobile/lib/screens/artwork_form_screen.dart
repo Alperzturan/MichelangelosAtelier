@@ -201,9 +201,12 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
       appBar: AppBar(
         title: Text(_isEditMode ? 'Eseri Düzenle' : 'Yeni Eser Ekle'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Form(
           key: _formKey,
           autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
@@ -401,6 +404,8 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
                 child: const Text('Vazgeç'),
               ),
             ],
+          ),
+        ),
           ),
         ),
       ),
