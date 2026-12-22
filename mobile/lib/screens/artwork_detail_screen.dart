@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
 import '../providers/review_provider.dart';
+import '../widgets/app_snackbar.dart';
 import '../widgets/delete_artwork_dialog.dart';
 
 class ArtworkDetailScreen extends StatefulWidget {
@@ -105,20 +106,11 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
         _commentController.clear();
       });
       FocusScope.of(context).unfocus();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Değerlendirmeniz kaydedildi.'),
-          backgroundColor: Color(0xFF5D4037),
-        ),
-      );
+      AppSnackBar.showSuccess(context, 'Değerlendirmeniz kaydedildi.');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            reviewProvider.submitError ?? 'Değerlendirme gönderilemedi.',
-          ),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showError(
+        context,
+        reviewProvider.submitError ?? 'Değerlendirme gönderilemedi.',
       );
     }
   }
@@ -249,11 +241,9 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                         fallbackArtwork: result,
                       );
                       if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('"${result.title}" başarıyla güncellendi.'),
-                          backgroundColor: const Color(0xFF5D4037),
-                        ),
+                      AppSnackBar.showSuccess(
+                        context,
+                        '"${result.title}" başarıyla güncellendi.',
                       );
                     }
                   },
@@ -278,21 +268,15 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                         favoritesProvider?.syncArtworkDeleted(artwork.id);
                         Navigator.pop(context, true);
                       }
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text('"${artwork.title}" galeriden silindi.'),
-                          backgroundColor: const Color(0xFF5D4037),
-                        ),
+                      AppSnackBar.showSuccessOn(
+                        messenger,
+                        '"${artwork.title}" galeriden silindi.',
                       );
                     } catch (e) {
                       final cleaned = e.toString().replaceFirst('Exception: ', '').trim();
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
-                          ),
-                          backgroundColor: Colors.red[700],
-                        ),
+                      AppSnackBar.showErrorOn(
+                        messenger,
+                        cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
                       );
                     }
                   },
@@ -308,36 +292,26 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                   final messenger = ScaffoldMessenger.of(context);
                   messenger.hideCurrentSnackBar();
                   if (!isLoggedIn) {
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.',
-                        ),
-                        backgroundColor: Color(0xFF5D4037),
-                      ),
+                    AppSnackBar.showInfoOn(
+                      messenger,
+                      'Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.',
                     );
                     return;
                   }
                   if (favoritesProvider == null) return;
                   try {
                     final added = await favoritesProvider.toggleFavorite(artwork);
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          added
-                              ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
-                              : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
-                        ),
-                        backgroundColor: const Color(0xFF5D4037),
-                        duration: const Duration(seconds: 2),
-                      ),
+                    AppSnackBar.showSuccessOn(
+                      messenger,
+                      added
+                          ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
+                          : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
+                      duration: const Duration(seconds: 2),
                     );
                   } catch (e) {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(e.toString().replaceFirst('Exception: ', '')),
-                        backgroundColor: Colors.red[700],
-                      ),
+                    AppSnackBar.showErrorOn(
+                      messenger,
+                      e.toString().replaceFirst('Exception: ', ''),
                     );
                   }
                 },
