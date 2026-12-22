@@ -5,6 +5,7 @@ import '../models/artwork_model.dart';
 import '../models/category_model.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
+import '../widgets/app_snackbar.dart';
 
 class ArtworkFormScreen extends StatefulWidget {
   final ArtworkModel? initialArtwork;
@@ -106,11 +107,9 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
     final int? categoryId = _selectedCategoryId ??
         (categories.isNotEmpty ? categories.first.id : null);
     if (categoryId == null || categoryId <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Lütfen geçerli bir sanat akımı seçin.'),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showError(
+        context,
+        'Lütfen geçerli bir sanat akımı seçin.',
       );
       return;
     }
@@ -149,14 +148,9 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
       final cleaned = e.toString().replaceFirst('Exception: ', '').trim();
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            cleaned.isNotEmpty ? cleaned : 'İşlem sırasında bir hata oluştu.',
-          ),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showError(
+        context,
+        cleaned.isNotEmpty ? cleaned : 'İşlem sırasında bir hata oluştu.',
       );
     }
   }
@@ -201,9 +195,12 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
       appBar: AppBar(
         title: Text(_isEditMode ? 'Eseri Düzenle' : 'Yeni Eser Ekle'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Form(
           key: _formKey,
           autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
@@ -293,6 +290,7 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
               // Sanat Akımı / Kategori Seçimi (category_id > 0, zorunlu)
               DropdownButtonFormField<int>(
                 initialValue: dropdownValue,
+                isExpanded: true,
                 decoration: _fieldDecoration(
                   label: 'Sanat Akımı (Kategori) *',
                   hint: 'Sanat akımı seçin',
@@ -302,7 +300,11 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
                     .map(
                       (cat) => DropdownMenuItem<int>(
                         value: cat.id,
-                        child: Text(cat.name),
+                        child: Text(
+                          cat.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     )
                     .toList(),
@@ -401,6 +403,8 @@ class _ArtworkFormScreenState extends State<ArtworkFormScreen> {
                 child: const Text('Vazgeç'),
               ),
             ],
+          ),
+        ),
           ),
         ),
       ),

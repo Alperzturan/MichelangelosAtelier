@@ -6,6 +6,7 @@ import '../models/category_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
+import '../widgets/app_snackbar.dart';
 import '../widgets/delete_artwork_dialog.dart';
 export 'artwork_form_screen.dart';
 
@@ -80,16 +81,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     if (!context.mounted) return;
     if (result is ArtworkModel) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            artwork == null
-                ? '"${result.title}" galeriye eklendi.'
-                : '"${result.title}" başarıyla güncellendi.',
-          ),
-          backgroundColor: const Color(0xFF5D4037),
-        ),
+      AppSnackBar.showSuccess(
+        context,
+        artwork == null
+            ? '"${result.title}" galeriye eklendi.'
+            : '"${result.title}" başarıyla güncellendi.',
       );
     }
   }
@@ -113,21 +109,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (context.mounted) {
         _safeReadFavorites(context)?.syncArtworkDeleted(artwork.id);
       }
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('"${artwork.title}" galeriden silindi.'),
-          backgroundColor: const Color(0xFF5D4037),
-        ),
+      AppSnackBar.showSuccessOn(
+        messenger,
+        '"${artwork.title}" galeriden silindi.',
       );
     } catch (e) {
       final cleaned = e.toString().replaceFirst('Exception: ', '').trim();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
-          ),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showErrorOn(
+        messenger,
+        cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
       );
     } finally {
       if (mounted) {
@@ -173,7 +163,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           : null,
       body: (!isLoggedIn || !isAdmin)
           ? _AdminAccessDeniedView(isLoggedIn: isLoggedIn)
-          : Column(
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Column(
               children: [
                 _AdminSummaryHeader(
                   adminName: authProvider?.currentUser?.fullName ?? 'Yönetici',
@@ -328,6 +321,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                 ),
               ],
+            ),
+              ),
             ),
     );
   }
@@ -501,25 +496,29 @@ class _StatPill extends StatelessWidget {
         children: [
           Icon(icon, color: const Color(0xFFFFE082), size: 20),
           const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              Text(
-                label,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 11.5,
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 11.5,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

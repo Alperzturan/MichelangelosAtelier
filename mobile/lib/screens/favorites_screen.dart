@@ -6,6 +6,7 @@ import '../models/category_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
+import '../widgets/app_snackbar.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -90,34 +91,28 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
     try {
       await favoritesProvider.removeArtwork(artwork);
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF3E2723),
-          content: Text('"${artwork.title}" atölyenizden çıkarıldı.'),
-          action: SnackBarAction(
-            label: 'Geri Al',
-            textColor: const Color(0xFFFFE082),
-            onPressed: () async {
-              try {
-                await favoritesProvider.restoreArtwork(removedIndex, artwork);
-              } catch (e) {
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(e.toString().replaceFirst('Exception: ', '')),
-                    backgroundColor: Colors.red[700],
-                  ),
-                );
-              }
-            },
-          ),
+      AppSnackBar.showInfoOn(
+        messenger,
+        '"${artwork.title}" atölyenizden çıkarıldı.',
+        action: SnackBarAction(
+          label: 'Geri Al',
+          textColor: const Color(0xFFFFE082),
+          onPressed: () async {
+            try {
+              await favoritesProvider.restoreArtwork(removedIndex, artwork);
+            } catch (e) {
+              AppSnackBar.showErrorOn(
+                messenger,
+                e.toString().replaceFirst('Exception: ', ''),
+              );
+            }
+          },
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showErrorOn(
+        messenger,
+        e.toString().replaceFirst('Exception: ', ''),
       );
     }
   }
@@ -147,7 +142,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       ),
       body: !isLoggedIn
           ? const _GuestAtelierPrompt()
-          : Column(
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Column(
               children: [
                 _AtelierHeaderBanner(
                   userName: userName,
@@ -205,12 +203,16 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           color: Colors.grey[600],
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          'Koleksiyondan çıkarmak için sola kaydırın',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontStyle: FontStyle.italic,
-                            color: Colors.grey[650],
+                        Expanded(
+                          child: Text(
+                            'Koleksiyondan çıkarmak için sola kaydırın',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontStyle: FontStyle.italic,
+                              color: Colors.grey[650],
+                            ),
                           ),
                         ),
                       ],
@@ -359,6 +361,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 ),
               ],
             ),
+              ),
+            ),
     );
   }
 }
@@ -418,6 +422,8 @@ class _AtelierHeaderBanner extends StatelessWidget {
               children: [
                 const Text(
                   'Atölyem Koleksiyonu',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 17,
@@ -706,31 +712,34 @@ class _FavoriteArtworkCard extends StatelessWidget {
                           ),
                           if (categoryName != null) ...[
                             const SizedBox(width: 8),
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF5EFEA),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: const Color(0xFFD7CCC8)),
-                                ),
-                                child: Text(
-                                  categoryName!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF5D4037),
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF5EFEA),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0xFFD7CCC8)),
+                                  ),
+                                  child: Text(
+                                    categoryName!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF5D4037),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ],
-                          const Spacer(),
+                          ] else
+                            const Spacer(),
                           const Icon(
                             Icons.arrow_forward_ios_rounded,
                             size: 14,

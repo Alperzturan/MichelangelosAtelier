@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
 import '../providers/review_provider.dart';
+import '../widgets/app_snackbar.dart';
 import '../widgets/delete_artwork_dialog.dart';
 
 class ArtworkDetailScreen extends StatefulWidget {
@@ -105,20 +106,11 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
         _commentController.clear();
       });
       FocusScope.of(context).unfocus();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Değerlendirmeniz kaydedildi.'),
-          backgroundColor: Color(0xFF5D4037),
-        ),
-      );
+      AppSnackBar.showSuccess(context, 'Değerlendirmeniz kaydedildi.');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            reviewProvider.submitError ?? 'Değerlendirme gönderilemedi.',
-          ),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showError(
+        context,
+        reviewProvider.submitError ?? 'Değerlendirme gönderilemedi.',
       );
     }
   }
@@ -206,6 +198,9 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
     final favoritesProvider = _safeReadFavorites(context);
     final isFav = favoritesProvider?.isFavorite(artwork.id) ?? false;
 
+    final double expandedHeaderHeight =
+        MediaQuery.of(context).size.height < 620 ? 230.0 : 360.0;
+
     return Scaffold(
       body: RefreshIndicator(
         color: const Color(0xFF5D4037),
@@ -217,9 +212,8 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
         },
         child: CustomScrollView(
         slivers: [
-          // 5. Hafta - Görev 1: Hero Animasyonlu Büyük Görsel & Daralabilir Üst Başlık
           SliverAppBar(
-            expandedHeight: 360,
+            expandedHeight: expandedHeaderHeight,
             pinned: true,
             stretch: true,
             backgroundColor: const Color(0xFF5D4037),
@@ -247,11 +241,9 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                         fallbackArtwork: result,
                       );
                       if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('"${result.title}" başarıyla güncellendi.'),
-                          backgroundColor: const Color(0xFF5D4037),
-                        ),
+                      AppSnackBar.showSuccess(
+                        context,
+                        '"${result.title}" başarıyla güncellendi.',
                       );
                     }
                   },
@@ -276,21 +268,15 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                         favoritesProvider?.syncArtworkDeleted(artwork.id);
                         Navigator.pop(context, true);
                       }
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text('"${artwork.title}" galeriden silindi.'),
-                          backgroundColor: const Color(0xFF5D4037),
-                        ),
+                      AppSnackBar.showSuccessOn(
+                        messenger,
+                        '"${artwork.title}" galeriden silindi.',
                       );
                     } catch (e) {
                       final cleaned = e.toString().replaceFirst('Exception: ', '').trim();
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
-                          ),
-                          backgroundColor: Colors.red[700],
-                        ),
+                      AppSnackBar.showErrorOn(
+                        messenger,
+                        cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
                       );
                     }
                   },
@@ -306,36 +292,26 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
                   final messenger = ScaffoldMessenger.of(context);
                   messenger.hideCurrentSnackBar();
                   if (!isLoggedIn) {
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.',
-                        ),
-                        backgroundColor: Color(0xFF5D4037),
-                      ),
+                    AppSnackBar.showInfoOn(
+                      messenger,
+                      'Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.',
                     );
                     return;
                   }
                   if (favoritesProvider == null) return;
                   try {
                     final added = await favoritesProvider.toggleFavorite(artwork);
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          added
-                              ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
-                              : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
-                        ),
-                        backgroundColor: const Color(0xFF5D4037),
-                        duration: const Duration(seconds: 2),
-                      ),
+                    AppSnackBar.showSuccessOn(
+                      messenger,
+                      added
+                          ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
+                          : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
+                      duration: const Duration(seconds: 2),
                     );
                   } catch (e) {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(e.toString().replaceFirst('Exception: ', '')),
-                        backgroundColor: Colors.red[700],
-                      ),
+                    AppSnackBar.showErrorOn(
+                      messenger,
+                      e.toString().replaceFirst('Exception: ', ''),
                     );
                   }
                 },
@@ -345,7 +321,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
               builder: (context, constraints) {
                 final topPadding = MediaQuery.of(context).padding.top;
                 final minHeight = kToolbarHeight + topPadding;
-                const maxHeight = 360.0;
+                final maxHeight = expandedHeaderHeight;
                 final expandRatio = ((constraints.maxHeight - minHeight) /
                         (maxHeight - minHeight))
                     .clamp(0.0, 1.0);
@@ -431,8 +407,11 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
 
           // Eser Temel Bilgileri
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -594,6 +573,8 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen> {
               ),
             ),
           ),
+            ),
+          ),
         ],
       ),
       ),
@@ -630,12 +611,14 @@ class _ArtworkDescriptionCard extends StatelessWidget {
             children: [
               Icon(Icons.menu_book_rounded, size: 20, color: Color(0xFF5D4037)),
               SizedBox(width: 8),
-              Text(
-                'Eser Hakkında',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF3E2723),
+              Expanded(
+                child: Text(
+                  'Eser Hakkında',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF3E2723),
+                  ),
                 ),
               ),
             ],
@@ -785,12 +768,14 @@ class _ArtistBiographyCard extends StatelessWidget {
             children: [
               Icon(Icons.person_pin_rounded, size: 20, color: Color(0xFF5D4037)),
               SizedBox(width: 8),
-              Text(
-                'Sanatçı Biyografisi',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF3E2723),
+              Expanded(
+                child: Text(
+                  'Sanatçı Biyografisi',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF3E2723),
+                  ),
                 ),
               ),
             ],
@@ -996,26 +981,30 @@ class _ReviewFormCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 2,
+              runSpacing: 4,
               children: [
                 ...List.generate(5, (index) {
                   final starValue = index + 1;
                   final isFilled = starValue <= selectedRating;
                   return IconButton(
+                    visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                     tooltip: '$starValue Yıldız',
                     onPressed: isSubmitting ? null : () => onRatingChanged(starValue),
                     icon: Icon(
                       isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
-                      size: 32,
+                      size: 30,
                       color: isFilled ? const Color(0xFFD97706) : const Color(0xFFBDBDBD),
                     ),
                   );
                 }),
-                const SizedBox(width: 8),
                 if (selectedRating > 0)
-                  Flexible(
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
                     child: Text(
                       _ratingLabels[selectedRating],
                       style: const TextStyle(

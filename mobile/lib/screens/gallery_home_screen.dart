@@ -6,6 +6,7 @@ import '../models/artwork_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
+import '../widgets/app_snackbar.dart';
 
 class GalleryHomeScreen extends StatefulWidget {
   const GalleryHomeScreen({super.key});
@@ -194,18 +195,33 @@ class _GalleryHomeScreenState extends State<GalleryHomeScreen> {
                                   ),
                                 ],
                               )
-                            : GridView.builder(
-                                padding: const EdgeInsets.all(16),
-                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  childAspectRatio: 0.62,
-                                  crossAxisSpacing: 14,
-                                  mainAxisSpacing: 14,
-                                ),
-                                itemCount: gallery.artworks.length,
-                                itemBuilder: (context, index) {
-                                  final artwork = gallery.artworks[index];
-                                  return _ArtworkCard(artwork: artwork);
+                            : LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final width = constraints.maxWidth;
+                                  final int crossAxisCount = width >= 900
+                                      ? 4
+                                      : (width >= 600 ? 3 : 2);
+                                  final double spacing = width < 350 ? 10 : 14;
+                                  final double aspectRatio = width >= 900
+                                      ? 0.68
+                                      : (width >= 600
+                                          ? 0.66
+                                          : (width < 350 ? 0.58 : 0.62));
+
+                                  return GridView.builder(
+                                    padding: EdgeInsets.all(width < 350 ? 12 : 16),
+                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: crossAxisCount,
+                                      childAspectRatio: aspectRatio,
+                                      crossAxisSpacing: spacing,
+                                      mainAxisSpacing: spacing,
+                                    ),
+                                    itemCount: gallery.artworks.length,
+                                    itemBuilder: (context, index) {
+                                      final artwork = gallery.artworks[index];
+                                      return _ArtworkCard(artwork: artwork);
+                                    },
+                                  );
                                 },
                               ),
                       ),
@@ -242,11 +258,9 @@ class _ArtworkCard extends StatelessWidget {
     messenger.hideCurrentSnackBar();
 
     if (!_isUserLoggedIn(context)) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.'),
-          backgroundColor: Color(0xFF5D4037),
-        ),
+      AppSnackBar.showInfoOn(
+        messenger,
+        'Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.',
       );
       return;
     }
@@ -256,23 +270,17 @@ class _ArtworkCard extends StatelessWidget {
 
     try {
       final added = await favoritesProvider.toggleFavorite(artwork);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            added
-                ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
-                : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
-          ),
-          backgroundColor: const Color(0xFF5D4037),
-          duration: const Duration(seconds: 2),
-        ),
+      AppSnackBar.showSuccessOn(
+        messenger,
+        added
+            ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
+            : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
+        duration: const Duration(seconds: 2),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showErrorOn(
+        messenger,
+        e.toString().replaceFirst('Exception: ', ''),
       );
     }
   }
