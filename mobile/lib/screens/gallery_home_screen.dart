@@ -6,6 +6,7 @@ import '../models/artwork_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
+import '../widgets/app_snackbar.dart';
 
 class GalleryHomeScreen extends StatefulWidget {
   const GalleryHomeScreen({super.key});
@@ -257,11 +258,9 @@ class _ArtworkCard extends StatelessWidget {
     messenger.hideCurrentSnackBar();
 
     if (!_isUserLoggedIn(context)) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.'),
-          backgroundColor: Color(0xFF5D4037),
-        ),
+      AppSnackBar.showInfoOn(
+        messenger,
+        'Favorilere eklemek için lütfen Giriş sekmesinden oturum açın.',
       );
       return;
     }
@@ -271,23 +270,17 @@ class _ArtworkCard extends StatelessWidget {
 
     try {
       final added = await favoritesProvider.toggleFavorite(artwork);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            added
-                ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
-                : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
-          ),
-          backgroundColor: const Color(0xFF5D4037),
-          duration: const Duration(seconds: 2),
-        ),
+      AppSnackBar.showSuccessOn(
+        messenger,
+        added
+            ? '"${artwork.title}" Atölyem koleksiyonuna eklendi.'
+            : '"${artwork.title}" Atölyem koleksiyonundan çıkarıldı.',
+        duration: const Duration(seconds: 2),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showErrorOn(
+        messenger,
+        e.toString().replaceFirst('Exception: ', ''),
       );
     }
   }

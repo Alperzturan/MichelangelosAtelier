@@ -6,6 +6,7 @@ import '../models/category_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
+import '../widgets/app_snackbar.dart';
 import '../widgets/delete_artwork_dialog.dart';
 export 'artwork_form_screen.dart';
 
@@ -80,16 +81,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     if (!context.mounted) return;
     if (result is ArtworkModel) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            artwork == null
-                ? '"${result.title}" galeriye eklendi.'
-                : '"${result.title}" başarıyla güncellendi.',
-          ),
-          backgroundColor: const Color(0xFF5D4037),
-        ),
+      AppSnackBar.showSuccess(
+        context,
+        artwork == null
+            ? '"${result.title}" galeriye eklendi.'
+            : '"${result.title}" başarıyla güncellendi.',
       );
     }
   }
@@ -113,21 +109,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (context.mounted) {
         _safeReadFavorites(context)?.syncArtworkDeleted(artwork.id);
       }
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('"${artwork.title}" galeriden silindi.'),
-          backgroundColor: const Color(0xFF5D4037),
-        ),
+      AppSnackBar.showSuccessOn(
+        messenger,
+        '"${artwork.title}" galeriden silindi.',
       );
     } catch (e) {
       final cleaned = e.toString().replaceFirst('Exception: ', '').trim();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
-          ),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showErrorOn(
+        messenger,
+        cleaned.isNotEmpty ? cleaned : 'Eser silinemedi.',
       );
     } finally {
       if (mounted) {

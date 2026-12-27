@@ -9,9 +9,22 @@ class AppSnackBar {
     String message, {
     Duration duration = const Duration(seconds: 3),
     SnackBarAction? action,
+  }) =>
+      showSuccessOn(
+        ScaffoldMessenger.of(context),
+        message,
+        duration: duration,
+        action: action,
+      );
+
+  static void showSuccessOn(
+    ScaffoldMessengerState messenger,
+    String message, {
+    Duration duration = const Duration(seconds: 3),
+    SnackBarAction? action,
   }) {
-    _show(
-      context,
+    _showOn(
+      messenger,
       message: message,
       backgroundColor: const Color(0xFF5D4037),
       icon: Icons.check_circle_outline_rounded,
@@ -25,9 +38,22 @@ class AppSnackBar {
     String message, {
     Duration duration = const Duration(seconds: 4),
     SnackBarAction? action,
+  }) =>
+      showErrorOn(
+        ScaffoldMessenger.of(context),
+        message,
+        duration: duration,
+        action: action,
+      );
+
+  static void showErrorOn(
+    ScaffoldMessengerState messenger,
+    String message, {
+    Duration duration = const Duration(seconds: 4),
+    SnackBarAction? action,
   }) {
-    _show(
-      context,
+    _showOn(
+      messenger,
       message: message,
       backgroundColor: const Color(0xFFC62828),
       icon: Icons.error_outline_rounded,
@@ -41,9 +67,22 @@ class AppSnackBar {
     String message, {
     Duration duration = const Duration(seconds: 3),
     SnackBarAction? action,
+  }) =>
+      showInfoOn(
+        ScaffoldMessenger.of(context),
+        message,
+        duration: duration,
+        action: action,
+      );
+
+  static void showInfoOn(
+    ScaffoldMessengerState messenger,
+    String message, {
+    Duration duration = const Duration(seconds: 3),
+    SnackBarAction? action,
   }) {
-    _show(
-      context,
+    _showOn(
+      messenger,
       message: message,
       backgroundColor: const Color(0xFF3E2723),
       icon: Icons.info_outline_rounded,
@@ -52,15 +91,14 @@ class AppSnackBar {
     );
   }
 
-  static void _show(
-    BuildContext context, {
+  static void _showOn(
+    ScaffoldMessengerState messenger, {
     required String message,
     required Color backgroundColor,
     required IconData icon,
     required Duration duration,
     SnackBarAction? action,
   }) {
-    final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(

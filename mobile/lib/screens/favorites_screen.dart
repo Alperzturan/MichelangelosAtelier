@@ -6,6 +6,7 @@ import '../models/category_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/gallery_provider.dart';
+import '../widgets/app_snackbar.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -90,34 +91,28 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
     try {
       await favoritesProvider.removeArtwork(artwork);
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF3E2723),
-          content: Text('"${artwork.title}" atölyenizden çıkarıldı.'),
-          action: SnackBarAction(
-            label: 'Geri Al',
-            textColor: const Color(0xFFFFE082),
-            onPressed: () async {
-              try {
-                await favoritesProvider.restoreArtwork(removedIndex, artwork);
-              } catch (e) {
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(e.toString().replaceFirst('Exception: ', '')),
-                    backgroundColor: Colors.red[700],
-                  ),
-                );
-              }
-            },
-          ),
+      AppSnackBar.showInfoOn(
+        messenger,
+        '"${artwork.title}" atölyenizden çıkarıldı.',
+        action: SnackBarAction(
+          label: 'Geri Al',
+          textColor: const Color(0xFFFFE082),
+          onPressed: () async {
+            try {
+              await favoritesProvider.restoreArtwork(removedIndex, artwork);
+            } catch (e) {
+              AppSnackBar.showErrorOn(
+                messenger,
+                e.toString().replaceFirst('Exception: ', ''),
+              );
+            }
+          },
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.red[700],
-        ),
+      AppSnackBar.showErrorOn(
+        messenger,
+        e.toString().replaceFirst('Exception: ', ''),
       );
     }
   }
