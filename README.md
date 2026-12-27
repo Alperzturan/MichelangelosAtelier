@@ -216,3 +216,23 @@ cd mobile
 flutter analyze
 flutter test
 ```
+
+### İzole Yerel Demo ve Canlı Android E2E Testi (İsteğe Bağlı)
+
+PostgreSQL verilerinize dokunmadan yalnızca yerel (`127.0.0.1:8000`) SQLite tabanlı demo sunucusunu başlatabilirsiniz. Demo hesapları ve rastgele şifreleri `.gitignore` altındaki `api/.venv/demo-accounts.json` dosyasına yazılır:
+
+```powershell
+cd api
+.\.venv\Scripts\python.exe demo_server.py
+```
+
+Android emülatörü açıkken `mobile/` klasöründen gerçek API'ye karşı canlı CRUD entegrasyon testini çalıştırabilirsiniz:
+
+```powershell
+$a = Get-Content ..\api\.venv\demo-accounts.json -Raw | ConvertFrom-Json
+flutter test integration_test/artwork_live_test.dart -d <cihaz-id> `
+  "--dart-define=E2E_ADMIN_EMAIL=$($a.admin_email)" `
+  "--dart-define=E2E_ADMIN_PASSWORD=$($a.admin_password)" `
+  "--dart-define=E2E_USER_EMAIL=$($a.user_email)" `
+  "--dart-define=E2E_USER_PASSWORD=$($a.user_password)"
+```
