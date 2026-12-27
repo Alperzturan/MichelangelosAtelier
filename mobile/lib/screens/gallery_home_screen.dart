@@ -194,18 +194,33 @@ class _GalleryHomeScreenState extends State<GalleryHomeScreen> {
                                   ),
                                 ],
                               )
-                            : GridView.builder(
-                                padding: const EdgeInsets.all(16),
-                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  childAspectRatio: 0.62,
-                                  crossAxisSpacing: 14,
-                                  mainAxisSpacing: 14,
-                                ),
-                                itemCount: gallery.artworks.length,
-                                itemBuilder: (context, index) {
-                                  final artwork = gallery.artworks[index];
-                                  return _ArtworkCard(artwork: artwork);
+                            : LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final width = constraints.maxWidth;
+                                  final int crossAxisCount = width >= 900
+                                      ? 4
+                                      : (width >= 600 ? 3 : 2);
+                                  final double spacing = width < 350 ? 10 : 14;
+                                  final double aspectRatio = width >= 900
+                                      ? 0.68
+                                      : (width >= 600
+                                          ? 0.66
+                                          : (width < 350 ? 0.58 : 0.62));
+
+                                  return GridView.builder(
+                                    padding: EdgeInsets.all(width < 350 ? 12 : 16),
+                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: crossAxisCount,
+                                      childAspectRatio: aspectRatio,
+                                      crossAxisSpacing: spacing,
+                                      mainAxisSpacing: spacing,
+                                    ),
+                                    itemCount: gallery.artworks.length,
+                                    itemBuilder: (context, index) {
+                                      final artwork = gallery.artworks[index];
+                                      return _ArtworkCard(artwork: artwork);
+                                    },
+                                  );
                                 },
                               ),
                       ),

@@ -9,6 +9,7 @@ import 'screens/artwork_detail_screen.dart';
 import 'screens/favorites_screen.dart';
 import 'screens/gallery_home_screen.dart';
 import 'screens/login_screen.dart';
+import 'widgets/app_snackbar.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +49,13 @@ class MichelangelosAtelierApp extends StatelessWidget {
             centerTitle: true,
             backgroundColor: Color(0xFF5D4037),
             foregroundColor: Colors.white,
+            elevation: 0,
+          ),
+          snackBarTheme: SnackBarThemeData(
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
         initialRoute: '/',
@@ -132,77 +140,85 @@ class _UserProfileView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Kullanıcı Profili')),
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircleAvatar(
-                radius: 44,
-                backgroundColor: const Color(0xFF5D4037),
-                child: Text(
-                  user != null && user.fullName.isNotEmpty
-                      ? user.fullName[0].toUpperCase()
-                      : 'U',
-                  style: const TextStyle(fontSize: 36, color: Colors.white, fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                user?.fullName ?? 'Kullanıcı',
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                user?.email ?? '',
-                style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-              ),
-              const SizedBox(height: 12),
-              Chip(
-                label: Text(
-                  user?.role == 'admin' ? 'Yönetici (Admin)' : 'Sanatsever (Kullanıcı)',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                ),
-                backgroundColor: user?.role == 'admin' ? Colors.deepOrange : const Color(0xFF8D6E63),
-              ),
-              if (authProvider.isAdmin) ...[
-                const SizedBox(height: 24),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF5D4037),
-                    side: const BorderSide(color: Color(0xFF5D4037)),
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircleAvatar(
+                  radius: 44,
+                  backgroundColor: const Color(0xFF5D4037),
+                  child: Text(
+                    user != null && user.fullName.isNotEmpty
+                        ? user.fullName[0].toUpperCase()
+                        : 'U',
+                    style: const TextStyle(
+                      fontSize: 36,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  icon: const Icon(Icons.admin_panel_settings_outlined),
-                  label: const Text('Yönetim Paneline Git'),
-                  onPressed: () => Navigator.pushNamed(context, '/admin-dashboard'),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  user?.fullName ?? 'Kullanıcı',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  user?.email ?? '',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                ),
+                const SizedBox(height: 12),
+                Chip(
+                  label: Text(
+                    user?.role == 'admin' ? 'Yönetici (Admin)' : 'Sanatsever (Kullanıcı)',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
+                  backgroundColor:
+                      user?.role == 'admin' ? Colors.deepOrange : const Color(0xFF8D6E63),
+                ),
+                if (authProvider.isAdmin) ...[
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF5D4037),
+                      side: const BorderSide(color: Color(0xFF5D4037)),
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                    ),
+                    icon: const Icon(Icons.admin_panel_settings_outlined),
+                    label: const Text('Yönetim Paneline Git'),
+                    onPressed: () => Navigator.pushNamed(context, '/admin-dashboard'),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red[700],
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  ),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Oturumu Kapat'),
+                  onPressed: () async {
+                    final favoritesProvider = Provider.of<FavoritesProvider>(
+                      context,
+                      listen: false,
+                    );
+                    await authProvider.logout();
+                    favoritesProvider.clear();
+                    if (context.mounted) {
+                      AppSnackBar.showInfo(context, 'Başarıyla çıkış yapıldı.');
+                      onLogout();
+                    }
+                  },
                 ),
               ],
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red[700],
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                ),
-                icon: const Icon(Icons.logout),
-                label: const Text('Oturumu Kapat'),
-                onPressed: () async {
-                  final favoritesProvider = Provider.of<FavoritesProvider>(
-                    context,
-                    listen: false,
-                  );
-                  await authProvider.logout();
-                  favoritesProvider.clear();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Başarıyla çıkış yapıldı.')),
-                    );
-                    onLogout();
-                  }
-                },
-              ),
-            ],
+            ),
           ),
         ),
       ),
