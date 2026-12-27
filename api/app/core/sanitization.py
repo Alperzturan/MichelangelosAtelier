@@ -1,5 +1,6 @@
 import re
 from typing import Optional
+from urllib.parse import urlsplit
 
 _SCRIPT_STYLE_RE = re.compile(
     r"<\s*(script|style)\b[^>]*>.*?<\s*/\s*\1\s*>",
@@ -76,6 +77,12 @@ def clean_url(value: str) -> str:
         raise ValueError("Görsel URL'si boşluk karakteri içeremez.")
     if not (cleaned.startswith("http://") or cleaned.startswith("https://")):
         raise ValueError("Görsel URL'si 'http://' veya 'https://' ile başlamalıdır.")
+    try:
+        hostname = urlsplit(cleaned).hostname
+    except ValueError as exc:
+        raise ValueError("Geçersiz görsel URL'si.") from exc
+    if not hostname:
+        raise ValueError("Görsel URL'si geçerli bir alan adı (host) içermelidir.")
     return cleaned
 
 

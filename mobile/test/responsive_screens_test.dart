@@ -19,6 +19,7 @@ import 'package:mobile/services/api_service.dart';
 import 'package:mobile/services/auth_service.dart';
 import 'package:mobile/services/storage_service.dart';
 import 'package:mobile/widgets/app_snackbar.dart';
+import 'package:mobile/widgets/delete_artwork_dialog.dart';
 
 class _MemStorage extends StorageService {
   String? _token;
@@ -170,6 +171,7 @@ void main() {
             ArtworkDetailScreen(initialArtwork: api.artworks.first),
             const FavoritesScreen(),
             const AdminDashboardScreen(),
+            const ArtworkFormScreen(),
             ArtworkFormScreen(initialArtwork: api.artworks.first),
             const LoginScreen(),
             const RegisterScreen(),
@@ -245,6 +247,47 @@ void main() {
         await tester.pump();
         expect(find.text('Bağlantı hatası'), findsOneWidget);
         expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'DeleteArtworkDialog dar ekranda (320px) taşma olmadan açılıp kapanmalıdır',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final api = _ResponsiveFakeApi();
+        bool? dialogResult;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async {
+                    dialogResult = await showDeleteArtworkDialog(
+                      context,
+                      api.artworks.first,
+                    );
+                  },
+                  child: const Text('Silme Diyaloğu Aç'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Silme Diyaloğu Aç'));
+        await tester.pumpAndSettle();
+        expect(find.text('Eseri Silmeyi Onayla'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text('Vazgeç'));
+        await tester.pumpAndSettle();
+        expect(dialogResult, isFalse);
       },
     );
   });

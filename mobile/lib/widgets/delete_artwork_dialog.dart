@@ -11,6 +11,8 @@ Future<bool> showDeleteArtworkDialog(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       title: Row(
         children: [

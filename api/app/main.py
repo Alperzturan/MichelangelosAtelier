@@ -49,5 +49,3 @@ async def root():
         "docs": "/docs",
         "version": settings.VERSION,
     }
-
-print(f"Starting on {settings.HOST}:{settings.PORT}")

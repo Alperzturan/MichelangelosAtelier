@@ -1,0 +1,17 @@
+# Ortam değişkenleri (gizli anahtarlar asla commit edilmemeli)
+.env
+.env.*
+!.env.example
+
+# Python / sanal ortamlar
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# IDE ve işletim sistemi dosyaları
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

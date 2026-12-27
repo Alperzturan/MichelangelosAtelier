@@ -29,6 +29,21 @@ def test_production_requires_strong_secret_key():
         Settings(_env_file=None, ENVIRONMENT="production")
     with pytest.raises(ValidationError):
         Settings(_env_file=None, ENVIRONMENT="production", SECRET_KEY="short")
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            ENVIRONMENT="production",
+            SECRET_KEY="change-this-to-a-long-random-secret-key-at-least-32-chars",
+        )
+
+
+def test_invalid_host_and_token_expiry_rejected():
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, HOST="   ")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, ACCESS_TOKEN_EXPIRE_MINUTES=0)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, ACCESS_TOKEN_EXPIRE_MINUTES=-10)
 
 
 def test_production_rejects_debug_and_wildcard_cors():
@@ -67,5 +82,6 @@ def test_database_uri_escapes_special_characters_in_password():
         POSTGRES_USER="user@domain",
         POSTGRES_PASSWORD="p@ss:word/123#!",
     )
+    assert cfg.SQLALCHEMY_DATABASE_URI.startswith("postgresql+psycopg2://")
     assert "user%40domain" in cfg.SQLALCHEMY_DATABASE_URI
     assert "p%40ss%3Aword%2F123%23%21" in cfg.SQLALCHEMY_DATABASE_URI

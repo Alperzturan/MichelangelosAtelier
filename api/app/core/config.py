@@ -10,6 +10,9 @@ API_DIR = Path(__file__).resolve().parent.parent.parent
 ENV_FILE_PATH = API_DIR / ".env"
 
 _DEFAULT_DEV_SECRET_KEY = "dev-only-insecure-secret-key-change-in-production"
+_EXAMPLE_PLACEHOLDER_SECRET_KEY = (
+    "change-this-to-a-long-random-secret-key-at-least-32-chars"
+)
 
 
 class Settings(BaseSettings):
@@ -54,6 +57,14 @@ class Settings(BaseSettings):
             )
         return normalized
 
+    @field_validator("HOST")
+    @classmethod
+    def validate_host(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("HOST boş bırakılamaz.")
+        return normalized
+
     @field_validator("PORT", "POSTGRES_PORT")
     @classmethod
     def validate_port(cls, value: int) -> int:
@@ -61,12 +72,22 @@ class Settings(BaseSettings):
             raise ValueError("Port numarası 1 ile 65535 arasında olmalıdır.")
         return value
 
+    @field_validator("ACCESS_TOKEN_EXPIRE_MINUTES")
+    @classmethod
+    def validate_token_expire_minutes(cls, value: int) -> int:
+        if value <= 0:
+            raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES 0'dan büyük olmalıdır.")
+        return value
+
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
         if self.ENVIRONMENT == "production":
             if (
                 not self.SECRET_KEY
-                or self.SECRET_KEY == _DEFAULT_DEV_SECRET_KEY
+                or self.SECRET_KEY in {
+                    _DEFAULT_DEV_SECRET_KEY,
+                    _EXAMPLE_PLACEHOLDER_SECRET_KEY,
+                }
                 or len(self.SECRET_KEY) < 32
             ):
                 raise ValueError(
@@ -85,7 +106,7 @@ class Settings(BaseSettings):
         encoded_user = quote_plus(self.POSTGRES_USER)
         encoded_password = quote_plus(self.POSTGRES_PASSWORD)
         return (
-            f"postgresql://{encoded_user}:{encoded_password}"
+            f"postgresql+psycopg2://{encoded_user}:{encoded_password}"
             f"@{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
 

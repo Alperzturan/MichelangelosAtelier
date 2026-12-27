@@ -47,7 +47,7 @@ MichelangelosAtelier/
 │   │   ├── endpoints/            # auth, users, categories, artworks, favorites, reviews, health
 │   │   ├── models/               # SQLAlchemy ORM modelleri
 │   │   └── schemas/              # Pydantic istek/yanıt şemaları
-│   ├── tests/                    # RBAC, exception ve sanitization testleri
+│   ├── tests/                    # RBAC, exception, sanitization, validation ve config güvenlik testleri
 │   ├── .env.example              # Örnek ortam değişkenleri şablonu
 │   ├── requirements.txt
 │   ├── run.py                    # HOST/PORT ayarlarıyla Uvicorn başlatıcı
@@ -183,7 +183,9 @@ flutter run --dart-define=API_URL=http://192.168.1.42:8000
 | **Health** | `GET /health` | Herkes | Servis sağlık kontrolü |
 | **Auth** | `POST /auth/register` | Herkes | Yeni kullanıcı kaydı |
 | **Auth** | `POST /auth/login` | Herkes | JWT token alma (OAuth2 form) |
-| **Users** | `GET /users/me` | Kullanıcı | Aktif kullanıcı profili |
+| **Auth** | `POST /auth/login-json` | Herkes | JWT token alma (JSON — mobil istemci) |
+| **Auth** | `GET /auth/me` | Kullanıcı | Aktif kullanıcı profili |
+| **Users** | `GET /users/` | **Admin** | Tüm kullanıcıları listele |
 | **Categories** | `GET /categories/` | Herkes | Sanat akımlarını listele |
 | **Artworks** | `GET /artworks/?category_id=&q=` | Herkes | Eser listeleme, filtreleme ve arama |
 | **Artworks** | `GET /artworks/{id}` | Herkes | Tekil eser detayı |
